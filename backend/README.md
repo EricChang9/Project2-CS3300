@@ -102,6 +102,10 @@ SDK, then call `/api/me` from the same-origin app or a REST client.
 References: [Firebase ID token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens#verify_id_tokens_using_a_third-party_jwt_library),
 [Spring Security JWT resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
 
+## Gmail authorization
+
+See [Gmail OAuth](GMAIL_OAUTH.md) for setup, connection endpoints, and server-side credential protection.
+
 ## Household creation and listing
 
 Enable Firestore using the configuration above. Household endpoints are registered

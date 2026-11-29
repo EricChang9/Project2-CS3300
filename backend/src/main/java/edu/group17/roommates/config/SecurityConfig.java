@@ -14,14 +14,18 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        // Credentials are explicit bearer headers, never browser cookies/sessions.
+        // Firebase authentication uses bearer headers. The Gmail callback verifies its own state and browser binding.
         return http.csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
                 .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(HttpMethod.GET, "/api/health", "/", "/index.html", "/assets/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/gmail/callback").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/me").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/gmail/connect").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/gmail/connection").authenticated()
+                .requestMatchers(HttpMethod.DELETE, "/api/gmail/connection").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/households").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/households/*/expenses", "/api/households/*/expenses/*",
                         "/api/households/*/balances").authenticated()
