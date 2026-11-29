@@ -1,10 +1,14 @@
 package edu.group17.roommates.payment;
 
 import com.google.cloud.firestore.DocumentReference;
+import com.google.cloud.firestore.FieldValue;
 import com.google.cloud.firestore.Firestore;
 import com.jayway.jsonpath.JsonPath;
 import edu.group17.roommates.household.HouseholdService;
 import edu.group17.roommates.invitation.InvitationService;
+import edu.group17.roommates.notification.PaymentNotification;
+import edu.group17.roommates.notification.PaymentNotificationObserver;
+import edu.group17.roommates.notification.PaymentSucceeded;
 import edu.group17.roommates.support.TestIdentityConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,8 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -21,9 +28,13 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static edu.group17.roommates.payment.PaymentStatus.FAILED;
 import static edu.group17.roommates.payment.PaymentStatus.SUCCEEDED;
@@ -39,12 +50,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named = "FIRESTORE_EMULATOR_HOST", matches = ".+")
 @SpringBootTest(properties = {"app.firestore.enabled=true", "app.firestore.project-id=demo-roommate-expenses"})
 @AutoConfigureMockMvc
-@Import(TestIdentityConfiguration.class)
+@Import({TestIdentityConfiguration.class, PaymentRequestPaymentIntegrationTest.ObserverConfiguration.class})
 class PaymentRequestPaymentIntegrationTest {
     @Autowired Firestore firestore;
     @Autowired HouseholdService households;
     @Autowired InvitationService invitations;
     @Autowired MockMvc mvc;
+    @Autowired RecordingObserver recordingObserver;
+    @Autowired ThrowingObserver throwingObserver;
 
     private final String creditor = "payment-creditor/" + UUID.randomUUID();
     private final String debtor = "payment-debtor/" + UUID.randomUUID();
@@ -54,6 +67,9 @@ class PaymentRequestPaymentIntegrationTest {
 
     @BeforeEach
     void createHousehold() {
+        recordingObserver.payments.clear();
+        throwingObserver.enabled = false;
+        throwingObserver.failures.set(0);
         home = createHome(creditor);
         joinAsDebtor(home, creditor);
     }
@@ -81,9 +97,20 @@ class PaymentRequestPaymentIntegrationTest {
                 .andExpect(jsonPath("$.settlementId").value("payment-request-" + request.getId()))
                 .andReturn().getResponse().getContentAsString();
 
+        assertEquals(1, recordingObserver.payments.size());
+        var observed = recordingObserver.payments.element();
+        String attemptId = JsonPath.read(receipt, "$.id");
+        assertEquals(new PaymentSucceeded(home.getId(), request.getId(), debtor, creditor, "USD", 500,
+                attemptId, "payment-request-" + request.getId()), observed.event());
+        assertEquals("payment-succeeded:" + home.getId() + ":" + request.getId(), observed.event().eventId());
+        assertEquals("PAID", observed.requestStatus());
+        assertEquals("SUCCEEDED", observed.attemptStatus());
+        assertTrue(observed.settlementExists());
+
         pay(home, request, debtor, "success-key", SUCCEEDED)
                 .andExpect(status().isOk()).andExpect(content().json(receipt));
         pay(home, request, debtor, "fresh-key", SUCCEEDED).andExpect(status().isConflict());
+        assertEquals(1, recordingObserver.payments.size());
         assertRequestStatus(request, "PAID");
         assertNoDebt();
         assertPaymentWrites(1, 1);
@@ -101,6 +128,7 @@ class PaymentRequestPaymentIntegrationTest {
         pay(home, request, debtor, "decline-key", FAILED)
                 .andExpect(status().isOk()).andExpect(content().json(receipt));
 
+        assertTrue(recordingObserver.payments.isEmpty());
         assertRequestStatus(request, "OUTSTANDING");
         assertDebt(500);
         assertPaymentWrites(1, 0);
@@ -112,6 +140,7 @@ class PaymentRequestPaymentIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"));
         pay(home, request, debtor, "decline-key", FAILED)
                 .andExpect(status().isOk()).andExpect(content().json(receipt));
+        assertEquals(1, recordingObserver.payments.size());
         assertRequestStatus(request, "PAID");
         assertNoDebt();
         assertPaymentWrites(2, 1);
@@ -151,6 +180,7 @@ class PaymentRequestPaymentIntegrationTest {
 
         assertEquals(List.of(200, 409), concurrentPayments(request, "first-key", "second-key"));
 
+        assertEquals(1, recordingObserver.payments.size());
         assertRequestStatus(request, "PAID");
         assertNoDebt();
         assertPaymentWrites(1, 1);
@@ -162,6 +192,7 @@ class PaymentRequestPaymentIntegrationTest {
 
         assertEquals(List.of(200, 200), concurrentPayments(request, "same-key", "same-key"));
 
+        assertEquals(1, recordingObserver.payments.size());
         assertRequestStatus(request, "PAID");
         assertNoDebt();
         assertPaymentWrites(1, 1);
@@ -202,6 +233,41 @@ class PaymentRequestPaymentIntegrationTest {
         assertPaymentWrites(0, 1);
     }
 
+    @Test
+    void dispatchesNothingWhenThePaymentTransactionRollsBack() throws Exception {
+        var request = outstandingRequest();
+        addExpense();
+        // Keep enough debt to reach commit, where the duplicate settlement ID rejects the whole transaction.
+        var settlement = home.collection("settlements").document("payment-request-" + request.getId());
+        settlement.create(Map.of("householdId", home.getId(), "fromUid", debtor, "toUid", creditor,
+                "currency", "USD", "amountCents", 500, "createdAt", FieldValue.serverTimestamp()))
+                .get(10, TimeUnit.SECONDS);
+        assertDebt(500);
+
+        pay(home, request, debtor, "rollback-key", SUCCEEDED).andExpect(status().isServiceUnavailable());
+
+        assertTrue(recordingObserver.payments.isEmpty());
+        assertRequestStatus(request, "OUTSTANDING");
+        assertDebt(500);
+        assertPaymentWrites(0, 1);
+    }
+
+    @Test
+    void observerFailureLeavesPaymentCommittedAndAllowsTheNextObserverToRun() throws Exception {
+        var request = outstandingRequest();
+        throwingObserver.enabled = true;
+
+        pay(home, request, debtor, "observer-failure-key", SUCCEEDED)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"));
+
+        assertEquals(1, throwingObserver.failures.get());
+        assertEquals(1, recordingObserver.payments.size());
+        assertEquals(1, recordingObserver.payments.element().earlierObserverFailures());
+        assertRequestStatus(request, "PAID");
+        assertNoDebt();
+        assertPaymentWrites(1, 1);
+    }
+
     private ResultActions pay(DocumentReference household, DocumentReference request, String caller,
                               String key, PaymentStatus scenario) throws Exception {
         return mvc.perform(post("/api/households/{householdId}/payment-requests/{requestId}/pay",
@@ -232,6 +298,16 @@ class PaymentRequestPaymentIntegrationTest {
     }
 
     private DocumentReference outstandingRequest() throws Exception {
+        String expenseId = addExpense();
+        // Seed the request so the payment path can be exercised independently of request creation.
+        var request = home.collection("paymentRequests").document(UUID.randomUUID().toString());
+        request.create(Map.of("householdId", home.getId(), "expenseId", expenseId,
+                "debtorId", debtor, "creditorId", creditor, "amountCents", 500L,
+                "currency", "USD", "status", "OUTSTANDING")).get(10, TimeUnit.SECONDS);
+        return request;
+    }
+
+    private String addExpense() throws Exception {
         var expense = mvc.perform(post("/api/households/{householdId}/expenses", home.getId())
                         .header("Authorization", "Bearer " + token(creditor))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -241,14 +317,7 @@ class PaymentRequestPaymentIntegrationTest {
                                  "expenseDate":"2026-11-23","category":"GROCERIES","splitType":"EQUAL"}
                                 """.formatted(creditor, creditor, debtor)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String expenseId = JsonPath.read(expense, "$.id");
-
-        // Seed the request so the payment path can be exercised independently of request creation.
-        var request = home.collection("paymentRequests").document(UUID.randomUUID().toString());
-        request.create(Map.of("householdId", home.getId(), "expenseId", expenseId,
-                "debtorId", debtor, "creditorId", creditor, "amountCents", 500L,
-                "currency", "USD", "status", "OUTSTANDING")).get(10, TimeUnit.SECONDS);
-        return request;
+        return JsonPath.read(expense, "$.id");
     }
 
     private void assertRequestStatus(DocumentReference request, String expected) throws Exception {
@@ -297,5 +366,65 @@ class PaymentRequestPaymentIntegrationTest {
             invitation.getReference().delete().get(10, TimeUnit.SECONDS);
         }
         firestore.recursiveDelete(household).get(10, TimeUnit.SECONDS);
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ObserverConfiguration {
+        @Bean
+        @Order(1)
+        ThrowingObserver throwingObserver() {
+            return new ThrowingObserver();
+        }
+
+        @Bean
+        @Order(2)
+        RecordingObserver recordingObserver(Firestore firestore, ThrowingObserver throwingObserver) {
+            return new RecordingObserver(firestore, throwingObserver);
+        }
+    }
+
+    private static final class ThrowingObserver implements PaymentNotificationObserver {
+        private final AtomicInteger failures = new AtomicInteger();
+        private volatile boolean enabled;
+
+        @Override
+        public void onPaymentNotification(PaymentNotification event) {
+            if (enabled && event instanceof PaymentSucceeded) {
+                failures.incrementAndGet();
+                throw new IllegalStateException("Test observer failure");
+            }
+        }
+    }
+
+    private record ObservedPayment(PaymentSucceeded event, String requestStatus, String attemptStatus,
+                                   boolean settlementExists, int earlierObserverFailures) {}
+
+    private record RecordingObserver(Firestore firestore, ThrowingObserver throwingObserver,
+                                     ConcurrentLinkedQueue<ObservedPayment> payments)
+            implements PaymentNotificationObserver {
+        private RecordingObserver(Firestore firestore, ThrowingObserver throwingObserver) {
+            this(firestore, throwingObserver, new ConcurrentLinkedQueue<>());
+        }
+
+        @Override
+        public void onPaymentNotification(PaymentNotification event) {
+            if (!(event instanceof PaymentSucceeded payment)) return;
+            var household = firestore.collection("households").document(payment.householdId());
+            try {
+                var request = household.collection("paymentRequests").document(payment.requestId())
+                        .get().get(10, TimeUnit.SECONDS);
+                var attempt = household.collection("paymentAttempts").document(payment.attemptId())
+                        .get().get(10, TimeUnit.SECONDS);
+                var settlement = household.collection("settlements").document(payment.settlementId())
+                        .get().get(10, TimeUnit.SECONDS);
+                payments.add(new ObservedPayment(payment, request.getString("status"), attempt.getString("status"),
+                        settlement.exists(), throwingObserver.failures.get()));
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(exception);
+            } catch (ExecutionException | TimeoutException exception) {
+                throw new IllegalStateException(exception);
+            }
+        }
     }
 }
