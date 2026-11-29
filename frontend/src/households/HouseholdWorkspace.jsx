@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { useHouseholds } from './HouseholdProvider.jsx';
 import InvitationShare from '../invitations/InvitationShare.jsx';
@@ -49,6 +49,8 @@ export default function HouseholdWorkspace() {
   const { user } = useAuth();
   const { households, selectedHousehold, selectedId, select, loading, error, refresh } = useHouseholds();
   const [expenseRefresh, setExpenseRefresh] = useState(0);
+  const [paymentRefresh, setPaymentRefresh] = useState(0);
+  const refreshBalances = useCallback(() => setPaymentRefresh(version => version + 1), []);
   const paymentRequests = usePaymentRequests(selectedHousehold?.id);
   return <div className="workspace">
     <div className="workspace-heading"><div><p className="eyebrow">YOUR SHARED SPACE</p>
@@ -79,14 +81,16 @@ export default function HouseholdWorkspace() {
             </li>;
           })}</ul>
         </section> : !loading && !error && <section className="empty-home"><div className="empty-icon" aria-hidden="true">⌂</div><h2>Your home starts here.</h2><p className="muted">Create a household and bring your shared space together.</p></section>}
-      {selectedHousehold && <HouseholdBalance key={`balances-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh} />}
+      {selectedHousehold && <HouseholdBalance key={`balances-${selectedHousehold.id}`} household={selectedHousehold}
+        refreshToken={expenseRefresh + paymentRefresh} />}
       {selectedHousehold && <ExpenseEntryForm key={`expense-entry-${selectedHousehold.id}`} household={selectedHousehold}
         onSaved={() => setExpenseRefresh(version => version + 1)} />}
       {selectedHousehold && <ExpenseHistory key={`expense-history-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh}
         paymentRequests={paymentRequests.items} paymentRequestsLoading={paymentRequests.loading} onRequestCreated={paymentRequests.refresh} />}
       {selectedHousehold && <MonthlySpending key={`monthly-spending-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh} />}
       {selectedHousehold && <PaymentRequests key={`requests-${selectedHousehold.id}`} household={selectedHousehold}
-        items={paymentRequests.items} loading={paymentRequests.loading} error={paymentRequests.error} onRefresh={paymentRequests.refresh} />}
+        items={paymentRequests.items} loading={paymentRequests.loading} error={paymentRequests.error} onRefresh={paymentRequests.refresh}
+        onPaymentChanged={refreshBalances} />}
       {selectedHousehold && <InvitationShare key={`invitation-${selectedHousehold.id}`} household={selectedHousehold} />}
       <JoinHousehold />
       <CreateHousehold />
