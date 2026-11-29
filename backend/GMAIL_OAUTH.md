@@ -32,3 +32,21 @@ Keep the client secret and encryption key in a production secret manager and inj
 The backend stores OAuth credentials and the temporary PKCE verifier encrypted with AES-GCM. Restrict Firestore IAM to the required backend service accounts and keep client access denied. Configure a Firestore TTL policy on `gmailOAuthStates.expiresAt` to clean up abandoned consent flows. The backend rejects expired state independently of TTL cleanup. Exclude callback query strings, authorization and cookie headers, and OAuth request or response bodies from reverse proxy, tracing, and application logs. [Firestore TTL configuration](https://cloud.google.com/firestore/docs/ttl)
 
 The test suite uses fake OAuth responses and the Firestore emulator. No Google credentials are needed to run it.
+
+## Email provider
+
+Backend callers use `EmailProvider.send(EmailMessage)`. The input carries the authorized sender's Firebase UID, one sender address, one recipient address, a subject, and a plain-text body. Supply the address of the connected Gmail mailbox or one of its verified send-as aliases when using Gmail. The send-only scope gives the app no mailbox profile data. [Gmail send-as settings](https://developers.google.com/workspace/gmail/api/guides/alias_and_signature_settings)
+
+`EMAIL_PROVIDER=fake` is the default. It returns `SIMULATED` and makes no network requests. Set `EMAIL_PROVIDER=gmail` alongside the Gmail OAuth configuration to enable the Gmail REST adapter. The adapter sends UTF-8 MIME through the authorized mailbox and returns an outcome without tokens, recipient data, or provider error text. [Gmail sending guide](https://developers.google.com/workspace/gmail/api/guides/sending)
+
+| Result | Meaning |
+| --- | --- |
+| `SENT` | Gmail accepted the request. Final delivery remains unverified. |
+| `SIMULATED` | The local fake accepted the message for simulation. |
+| `AUTHORIZATION_REQUIRED` | The sender needs Gmail authorization or permission to send. |
+| `THROTTLED` | The provider reported a rate limit. |
+| `UNAVAILABLE` | The credential service was unavailable before submission. |
+| `DELIVERY_UNCONFIRMED` | A transport or server error left the submission outcome unknown. |
+| `REJECTED` | The message was invalid or the provider rejected the request. |
+
+The adapter refreshes the credential and resubmits once after an explicit HTTP 401. Other failures return directly to the caller. Gmail may have accepted a message before a timeout or server error, so a caller must account for the possibility of duplicate delivery before retrying an unconfirmed submission. [Gmail error reference](https://developers.google.com/workspace/gmail/api/guides/handle-errors)
