@@ -164,9 +164,12 @@ that the batch creates no household, and preserves the preexisting document.
 
 Member usernames come from server-maintained `userProfiles/{encodedUid}` records.
 With Firestore enabled, `/api/me` syncs the verified token's Firebase display name,
-or the email portion before `@` when no display name exists. The profile stores
-only the UID and username, not a copy of the full email. Household listing joins
-these names onto authorized member responses; UI labels never grant membership.
+or the email portion before `@` when no display name exists. The backend also
+stores a private reminder address when the signed token marks a valid single
+email address as verified. A later sync with a missing, invalid, or unverified
+address removes it. The reminder address stays server-side and reflects the latest
+account sync. Household listing joins usernames
+onto authorized member responses; UI labels never grant membership.
 Names refresh during account verification and are visible to household peers on
 the next household refresh, without requiring another invitation. Older accounts
 populate their profile on their next account verification; existing local members
@@ -174,3 +177,6 @@ were backfilled from Firebase account metadata for this development session.
 
 For the authenticated household balance endpoint and its debt-netting and
 settlement conventions, see [BALANCES.md](BALANCES.md).
+
+For the manual payment reminder endpoint, key reuse, and delivery outcomes, see
+[REMINDERS.md](REMINDERS.md).

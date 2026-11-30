@@ -1,10 +1,10 @@
 package edu.group17.roommates.gmail;
 
 import edu.group17.roommates.email.EmailMessage;
+import edu.group17.roommates.email.EmailAddress;
 import jakarta.mail.Message.RecipientType;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
-import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 
@@ -22,8 +22,8 @@ final class GmailMimeEncoder {
 
     static String encode(EmailMessage message) {
         try {
-            InternetAddress sender = mailbox(message.senderAddress());
-            InternetAddress recipient = mailbox(message.recipientAddress());
+            InternetAddress sender = EmailAddress.parseMailbox(message.senderAddress());
+            InternetAddress recipient = EmailAddress.parseMailbox(message.recipientAddress());
             var properties = new Properties();
             properties.setProperty("mail.from", sender.getAddress());
             var mime = new MimeMessage(Session.getInstance(properties));
@@ -41,16 +41,6 @@ final class GmailMimeEncoder {
         } catch (MessagingException | IOException exception) {
             throw invalidMessage();
         }
-    }
-
-    private static InternetAddress mailbox(String value) throws AddressException {
-        if (value.chars().anyMatch(character -> character < ' ' || character > '~')) throw new AddressException();
-        var addresses = InternetAddress.parse(value, true);
-        if (addresses.length != 1 || addresses[0].isGroup() || !value.equals(addresses[0].getAddress())) {
-            throw new AddressException();
-        }
-        addresses[0].validate();
-        return addresses[0];
     }
 
     private static String canonicalText(String body) {
