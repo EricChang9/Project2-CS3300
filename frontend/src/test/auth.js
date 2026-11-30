@@ -32,6 +32,7 @@ export function mockApi(handler = () => undefined) {
     if (path === '/api/health') return response({ status: 'UP' });
     if (path === '/api/me') return response({ uid: 'alice', email: 'alice@example.com', displayName: 'Alice' });
     if (path === '/api/households') return response([]);
+    if (path === '/api/gmail/connection' && (!options?.method || options.method === 'GET')) return response({}, 404);
     if (/^\/api\/households\/[^/]+\/expenses\/summary\?month=/.test(path)) {
       return response({ month: path.split('month=')[1], currencies: [] });
     }

@@ -10,7 +10,9 @@ async function send(path, token, options = {}) {
   const headers = new Headers(options.headers);
   headers.set('Authorization', `Bearer ${token}`);
   if (options.body) headers.set('Content-Type', 'application/json');
-  return fetch(path, { ...options, headers, credentials: 'omit' });
+  const gmailConnect = path === '/api/gmail/connect' && options.method === 'POST';
+  const credentials = gmailConnect && options.credentials === 'same-origin' ? 'same-origin' : 'omit';
+  return fetch(path, { ...options, headers, credentials });
 }
 
 export function AuthProvider({ children, client = firebaseAuthClient }) {

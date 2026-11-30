@@ -9,6 +9,8 @@ import MonthlySpending from '../expenses/MonthlySpending.jsx';
 import HouseholdBalance from '../expenses/HouseholdBalance.jsx';
 import PaymentRequests from '../paymentRequests/PaymentRequests.jsx';
 import usePaymentRequests from '../paymentRequests/usePaymentRequests.js';
+import GmailConnection from '../gmail/GmailConnection.jsx';
+import useGmailConnection from '../gmail/useGmailConnection.js';
 
 function CreateHousehold() {
   const { create } = useHouseholds();
@@ -52,6 +54,7 @@ export default function HouseholdWorkspace() {
   const [paymentRefresh, setPaymentRefresh] = useState(0);
   const refreshBalances = useCallback(() => setPaymentRefresh(version => version + 1), []);
   const paymentRequests = usePaymentRequests(selectedHousehold?.id);
+  const gmail = useGmailConnection();
   return <div className="workspace">
     <div className="workspace-heading"><div><p className="eyebrow">YOUR SHARED SPACE</p>
       <h1>Welcome, {user.displayName || user.email || 'housemate'}.</h1><p className="muted">A little less admin. A little more feeling at home.</p></div>
@@ -88,9 +91,10 @@ export default function HouseholdWorkspace() {
       {selectedHousehold && <ExpenseHistory key={`expense-history-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh}
         paymentRequests={paymentRequests.items} paymentRequestsLoading={paymentRequests.loading} onRequestCreated={paymentRequests.refresh} />}
       {selectedHousehold && <MonthlySpending key={`monthly-spending-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh} />}
+      <GmailConnection connection={gmail} />
       {selectedHousehold && <PaymentRequests key={`requests-${selectedHousehold.id}`} household={selectedHousehold}
         items={paymentRequests.items} loading={paymentRequests.loading} error={paymentRequests.error} onRefresh={paymentRequests.refresh}
-        onPaymentChanged={refreshBalances} />}
+        onPaymentChanged={refreshBalances} gmail={gmail} />}
       {selectedHousehold && <InvitationShare key={`invitation-${selectedHousehold.id}`} household={selectedHousehold} />}
       <JoinHousehold />
       <CreateHousehold />
