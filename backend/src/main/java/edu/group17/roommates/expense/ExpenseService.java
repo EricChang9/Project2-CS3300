@@ -95,25 +95,31 @@ public class ExpenseService {
         }
         YearMonth month = YearMonth.parse(monthValue);
         var amounts = new TreeMap<String, Map<ExpenseCategory, Long>>();
+        var personalAmounts = new HashMap<String, Map<ExpenseCategory, Long>>();
         var counts = new HashMap<String, Integer>();
         try {
             for (var item : store.listForSummary(householdId, callerUid, month)) {
                 var categories = amounts.computeIfAbsent(item.currency(), key -> new EnumMap<>(ExpenseCategory.class));
                 categories.merge(item.category(), item.amountCents(), Math::addExact);
+                personalAmounts.computeIfAbsent(item.currency(), key -> new EnumMap<>(ExpenseCategory.class))
+                        .merge(item.category(), item.personalShareCents(), Math::addExact);
                 counts.merge(item.currency(), 1, Math::addExact);
             }
             var currencies = new ArrayList<MonthlySpending.CurrencyTotal>();
             for (var entry : amounts.entrySet()) {
                 long total = 0;
+                long personalTotal = 0;
                 var categories = new ArrayList<MonthlySpending.CategoryTotal>();
                 for (var category : ExpenseCategory.values()) {
                     Long amount = entry.getValue().get(category);
                     if (amount != null) {
                         total = Math.addExact(total, amount);
-                        categories.add(new MonthlySpending.CategoryTotal(category, amount));
+                        long personal = personalAmounts.get(entry.getKey()).getOrDefault(category, 0L);
+                        personalTotal = Math.addExact(personalTotal, personal);
+                        categories.add(new MonthlySpending.CategoryTotal(category, amount, personal));
                     }
                 }
-                currencies.add(new MonthlySpending.CurrencyTotal(entry.getKey(), total,
+                currencies.add(new MonthlySpending.CurrencyTotal(entry.getKey(), total, personalTotal,
                         counts.get(entry.getKey()), List.copyOf(categories)));
             }
             return new MonthlySpending(month.toString(), List.copyOf(currencies));

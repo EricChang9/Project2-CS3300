@@ -97,14 +97,16 @@ class ExpenseControllerTest {
     @Test void returnsMonthlySummaryForTheAuthenticatedMember() throws Exception {
         when(service.summary("home", "alice", "2026-11"))
                 .thenReturn(new MonthlySpending("2026-11", List.of(
-                        new MonthlySpending.CurrencyTotal("USD", 1250L, 2, List.of(
-                                new MonthlySpending.CategoryTotal(ExpenseCategory.GROCERIES, 1250L))))));
+                        new MonthlySpending.CurrencyTotal("USD", 1250L, 550L, 2, List.of(
+                                new MonthlySpending.CategoryTotal(ExpenseCategory.GROCERIES, 1250L, 550L))))));
         mvc.perform(get("/api/households/home/expenses/summary").param("month", "2026-11")
                         .header("Authorization", "Bearer " + token("alice")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.month").value("2026-11"))
                 .andExpect(jsonPath("$.currencies[0].totalCents").value(1250))
-                .andExpect(jsonPath("$.currencies[0].categories[0].category").value("GROCERIES"));
+                .andExpect(jsonPath("$.currencies[0].personalShareCents").value(550))
+                .andExpect(jsonPath("$.currencies[0].categories[0].category").value("GROCERIES"))
+                .andExpect(jsonPath("$.currencies[0].categories[0].personalShareCents").value(550));
         verify(service).summary("home", "alice", "2026-11");
         mvc.perform(get("/api/households/home/expenses/summary").param("month", "2026-11"))
                 .andExpect(status().isUnauthorized());
