@@ -2,8 +2,10 @@ package edu.group17.roommates.account;
 
 import com.google.api.core.ApiFuture;
 import com.google.api.core.ApiFutures;
+import com.google.api.gax.rpc.NotFoundException;
 import com.google.cloud.firestore.CollectionReference;
 import com.google.cloud.firestore.DocumentReference;
+import com.google.cloud.firestore.FieldValue;
 import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.SetOptions;
 import com.google.cloud.firestore.WriteResult;
@@ -27,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class UserProfileSyncTest {
@@ -42,17 +44,23 @@ class UserProfileSyncTest {
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"missing-at-sign", "@example.test"})
-    void skipsStorageWhenNeitherClaimCanSupplyAUsername(String email) {
-        assertNull(store.sync(UID, " \t ", email));
-        verifyNoInteractions(firestore);
+    void doesNotCreateAProfileWhenNeitherClaimCanSupplyAUsername(String email) {
+        stubProfileReference();
+        when(profile.update("verifiedEmail", FieldValue.delete()))
+                .thenReturn(ApiFutures.immediateFailedFuture(mock(NotFoundException.class)));
+
+        assertNull(store.sync(UID, " \t ", email, false));
+
+        verify(profile, never()).set(anyMap(), any(SetOptions.class));
     }
 
     @Test
     void mergesTheTrimmedDisplayNameAndUidAtTheEncodedDocumentId() {
         stubProfileWrite(ApiFutures.immediateFuture(null));
 
-        assertEquals("Avery", store.sync(UID, "  Avery  ", "ignored@example.test"));
-        verify(profile).set(Map.of("uid", UID, "username", "Avery"), SetOptions.merge());
+        assertEquals("Avery", store.sync(UID, "  Avery  ", "ignored@example.test", false));
+        verify(profile).set(Map.of("uid", UID, "username", "Avery", "verifiedEmail", FieldValue.delete()),
+                SetOptions.merge());
     }
 
     @Test
@@ -61,7 +69,7 @@ class UserProfileSyncTest {
         stubProfileWrite(ApiFutures.immediateFailedFuture(failure));
 
         var error = assertThrows(HouseholdStorageException.class,
-                () -> store.sync(UID, "Avery", null));
+                () -> store.sync(UID, "Avery", null, false));
 
         var writeError = assertInstanceOf(ExecutionException.class, error.getCause());
         assertSame(failure, writeError.getCause());
@@ -75,7 +83,7 @@ class UserProfileSyncTest {
         stubProfileWrite(write);
 
         var error = assertThrows(HouseholdStorageException.class,
-                () -> store.sync(UID, "Avery", null));
+                () -> store.sync(UID, "Avery", null, false));
 
         assertSame(timeout, error.getCause());
     }
@@ -89,7 +97,7 @@ class UserProfileSyncTest {
 
         try {
             var error = assertThrows(HouseholdStorageException.class,
-                    () -> store.sync(UID, "Avery", null));
+                    () -> store.sync(UID, "Avery", null, false));
 
             assertSame(interruption, error.getCause());
             assertTrue(Thread.currentThread().isInterrupted());
@@ -99,9 +107,13 @@ class UserProfileSyncTest {
     }
 
     private void stubProfileWrite(ApiFuture<WriteResult> result) {
+        stubProfileReference();
+        when(profile.set(anyMap(), any(SetOptions.class))).thenReturn(result);
+    }
+
+    private void stubProfileReference() {
         CollectionReference profiles = mock(CollectionReference.class);
         when(firestore.collection("userProfiles")).thenReturn(profiles);
         when(profiles.document(PROFILE_ID)).thenReturn(profile);
-        when(profile.set(anyMap(), any(SetOptions.class))).thenReturn(result);
     }
 }

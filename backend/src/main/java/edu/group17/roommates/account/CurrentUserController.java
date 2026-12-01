@@ -14,9 +14,14 @@ public class CurrentUserController {
     @GetMapping("/api/me")
     public CurrentUser currentUser(@AuthenticationPrincipal Jwt identity) {
         var store = profiles.getIfAvailable();
-        if (store != null) store.sync(identity.getSubject(), identity.getClaimAsString("name"), identity.getClaimAsString("email"));
-        return new CurrentUser(identity.getSubject(), identity.getClaimAsString("email"),
-                identity.getClaimAsString("name"));
+        String displayName = identity.getClaimAsString("name");
+        String email = identity.getClaimAsString("email");
+        if (store != null) {
+            boolean verified = Boolean.TRUE.equals(identity.getClaim("email_verified"))
+                    && identity.getClaim("email") instanceof String;
+            store.sync(identity.getSubject(), displayName, email, verified);
+        }
+        return new CurrentUser(identity.getSubject(), email, displayName);
     }
 
     public record CurrentUser(String uid, String email, String displayName) {}
