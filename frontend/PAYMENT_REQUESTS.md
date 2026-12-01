@@ -12,4 +12,10 @@ Each returned request must include `id`, `expenseId`, `creditorId`, `debtorId`, 
 
 The backend remains responsible for authorization, validating unsettled shares and due dates, preventing duplicate active requests, and transitioning to paid status. The frontend hides obviously ineligible actions and handles 400, 403, 404, and 409 responses.
 
-Run the UI tests with `cd frontend` followed by `npm test -- src/paymentRequests/PaymentRequests.test.jsx`. Run `npm test` and `npm run build` before merging.
+## Mock payments
+
+An authenticated debtor can select a simulated success or failure on an outstanding request. The form sends only the scenario to `POST /api/households/{householdId}/payment-requests/{requestId}/pay` with an `Idempotency-Key` header. The simulation transfers no money.
+
+A `SUCCEEDED` receipt shows the request as paid and refreshes the request list, details, and household balances. A `FAILED` receipt leaves the request outstanding and allows a new attempt. If the result is unknown after a transport or server error, Retry payment sends the original scenario and key.
+
+Run the focused UI tests from the `frontend` directory with `npm test -- src/paymentRequests`. Run `npm test` and `npm run build` before merging.
