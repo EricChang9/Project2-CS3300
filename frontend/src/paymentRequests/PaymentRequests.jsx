@@ -6,6 +6,7 @@ import MockPaymentForm from './MockPaymentForm.jsx';
 import ReminderControls from './ReminderControls.jsx';
 import useMockPayments from './useMockPayments.js';
 import usePaymentReminders from './usePaymentReminders.js';
+import DiscussionThread from '../discussions/DiscussionThread.jsx';
 
 function memberName(household, uid) {
   const member = household.members?.find(item => item.uid === uid);
@@ -133,7 +134,8 @@ export default function PaymentRequests({ household, items = [], loading = false
                   household={household} />
                 {canPay && <MockPaymentForm key={selectedId} attempt={attempt}
                   onSubmit={scenario => payments.submit(selectedId, scenario)} />}
-                {canRemind && <ReminderControls gmail={gmail} attempt={reminder} onSend={() => reminders.submit(selectedId)} />}</>}
+                {canRemind && <ReminderControls gmail={gmail} attempt={reminder} onSend={() => reminders.submit(selectedId)} />}
+                <DiscussionThread key={`${household.id}:request:${selectedId}`} householdId={household.id} parentType="payment-request" parentId={selectedId} /></>}
         </div>
           : <div className="payment-request-groups">
             <RequestList title="Sent requests" items={sent} household={household} onSelect={setSelectedId} />

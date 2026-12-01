@@ -196,3 +196,16 @@ input::placeholder { color: #97a397; }
 .expense-request input { max-width: 240px; }
 .request-share-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 600px) { .payment-requests-heading { align-items: flex-start; flex-direction: column; } .payment-request-fields { grid-template-columns: 1fr; } }
+
+.discussion-thread { margin-top: 24px; border-top: 1px solid #edf0e9; padding-top: 18px; }
+.discussion-thread h4 { margin: 0 0 16px; font-size: 17px; }
+.discussion-error { display: grid; justify-items: start; gap: 10px; }
+.discussion-error p { margin: 0; }
+.discussion-messages { list-style: none; padding: 0; margin: 12px 0 20px; }
+.discussion-messages li { border-top: 1px solid #edf0e9; padding: 14px 0; }
+.discussion-message-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; font-size: 13px; }
+.discussion-message-heading time { color: #778477; }
+.discussion-messages p { margin: 8px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.discussion-compose { display: grid; gap: 10px; justify-items: start; }
+.discussion-compose label { margin-bottom: 0; }
+.discussion-compose textarea { box-sizing: border-box; width: 100%; resize: vertical; }
