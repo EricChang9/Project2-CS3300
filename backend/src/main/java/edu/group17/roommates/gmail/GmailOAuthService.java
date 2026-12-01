@@ -83,12 +83,32 @@ public class GmailOAuthService {
 
     /** Obtains a Gmail credential for a trusted backend caller. */
     public String accessToken(String uid) {
+        var current = readConnected(uid);
+        var tokens = current.tokens();
+        if (usableAccess(tokens, clock.instant().plus(REFRESH_MARGIN))) return tokens.accessToken();
+        return refresh(uid, current);
+    }
+
+    /** Replaces a credential explicitly rejected by Gmail, or uses a newer credential already stored for the sender. */
+    public String refreshAccessToken(String uid, String rejectedAccessToken) {
+        var current = readConnected(uid);
+        var tokens = current.tokens();
+        if (!Objects.equals(tokens.accessToken(), rejectedAccessToken)
+                && usableAccess(tokens, clock.instant().plus(REFRESH_MARGIN))) {
+            return tokens.accessToken();
+        }
+        return refresh(uid, current);
+    }
+
+    private GmailOAuthStore.Connection readConnected(String uid) {
         requireUid(uid);
         var current = store.read(uid);
         if (current.status() != GmailConnectionStatus.CONNECTED) throw new GmailAuthorizationRequiredException();
-        var tokens = current.tokens();
-        if (usableAccess(tokens, clock.instant().plus(REFRESH_MARGIN))) return tokens.accessToken();
+        return current;
+    }
 
+    private String refresh(String uid, GmailOAuthStore.Connection current) {
+        var tokens = current.tokens();
         GmailOAuthTokens refreshed;
         try {
             refreshed = provider.refresh(tokens.refreshToken());
@@ -120,8 +140,7 @@ public class GmailOAuthService {
     }
 
     private String accessTokenAfterConcurrentChange(String uid) {
-        var latest = store.read(uid);
-        if (latest.status() != GmailConnectionStatus.CONNECTED) throw new GmailAuthorizationRequiredException();
+        var latest = readConnected(uid);
         if (!usableAccess(latest.tokens(), clock.instant())) throw new GmailOAuthProviderException(false);
         return latest.tokens().accessToken();
     }

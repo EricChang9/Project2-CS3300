@@ -100,6 +100,16 @@ class GmailOAuthServiceTest {
     }
 
     @Test
+    void refreshesARejectedTokenBeforeExpiryAndReusesTheNewerStoredCredential() {
+        assertEquals(CONNECTED, complete(service.start(ALICE)));
+
+        assertEquals("refreshed-access", service.refreshAccessToken(ALICE, "initial-access"));
+        assertEquals("initial-refresh", provider.refreshedToken);
+        assertEquals("refreshed-access", service.refreshAccessToken(ALICE, "initial-access"));
+        assertEquals(1, provider.refreshes);
+    }
+
+    @Test
     void rejectedRefreshClearsCredentialsAndAllowsReauthorization() {
         assertEquals(CONNECTED, complete(service.start(ALICE)));
         provider.refreshFailure = new GmailOAuthProviderException(true);
