@@ -1,6 +1,6 @@
 # Payment-request frontend
 
-This UI depends on Issue #19, the payment-request creation and query API. Until that backend is merged, the UI can be tested with mocked responses but cannot create or list real requests.
+This UI uses the payment-request creation and query API from Issue #19, documented in [backend/PAYMENT_REQUESTS.md](../backend/PAYMENT_REQUESTS.md).
 
 The frontend expects these authenticated, household-scoped endpoints:
 
