@@ -180,3 +180,6 @@ settlement conventions, see [BALANCES.md](BALANCES.md).
 
 For the manual payment reminder endpoint, key reuse, and delivery outcomes, see
 [REMINDERS.md](REMINDERS.md).
+
+For message posting and pagination on expenses and payment requests, see
+[DISCUSSIONS.md](DISCUSSIONS.md).
