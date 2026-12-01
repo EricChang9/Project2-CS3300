@@ -42,8 +42,7 @@ public final class PlaywrightApplication {
         @Order(0)
         SecurityFilterChain playwrightFixtures(HttpSecurity http) throws Exception {
             String identities = "/api/test-support/identity/*";
-            return http.securityMatcher(identities, "/api/test-support/households/*",
-                            "/api/households/*/payment-requests", "/api/households/*/payment-requests/*")
+            return http.securityMatcher(identities, "/api/test-support/households/*")
                     .csrf(AbstractHttpConfigurer::disable)
                     .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                     .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
