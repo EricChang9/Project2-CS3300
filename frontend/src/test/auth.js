@@ -44,6 +44,9 @@ export function mockApi(handler = () => undefined) {
     if (/^\/api\/households\/[^/]+\/payment-requests$/.test(path) && (!options?.method || options.method === 'GET')) {
       return response({ items: [] });
     }
+    if (/^\/api\/households\/[^/]+\/(?:expenses|payment-requests)\/[^/]+\/messages(?:\?.*)?$/.test(path) && (!options?.method || options.method === 'GET')) {
+      return response({ items: [], nextCursor: null });
+    }
     if (/^\/api\/households\/[^/]+\/balances$/.test(path)) {
       return response({ householdId: path.split('/')[3], debts: [],
         members: [{ memberId: 'alice', byCurrency: {} }], totals: [] });

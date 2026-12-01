@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { formatCents } from './money.js';
 import RequestShare from '../paymentRequests/RequestShare.jsx';
+import DiscussionThread from '../discussions/DiscussionThread.jsx';
 
 const CATEGORY_LABELS = {
   HOUSING: 'Housing', UTILITIES: 'Utilities', GROCERIES: 'Groceries',
@@ -156,7 +157,8 @@ export default function ExpenseHistory({ household, refreshToken = 0, paymentReq
         : detailError ? <div role="alert" className="error">{detailError} <button type="button" className="text-button" onClick={() => setDetailVersion(version => version + 1)}>Try again</button></div>
           : detail && <><h3>{detail.description}</h3><ExpenseFields expense={detail} household={household} user={user} detail />
             <RequestShare key={detail.id} expense={detail} household={household} requests={paymentRequests}
-              loading={paymentRequestsLoading} onCreated={onRequestCreated} /></>}
+              loading={paymentRequestsLoading} onCreated={onRequestCreated} />
+            <DiscussionThread key={`${household.id}:expense:${detail.id}`} householdId={household.id} parentType="expense" parentId={detail.id} /></>}
     </div> : <>
       {error && <p role="alert" className="error">{error}</p>}
       {loading ? <p role="status">Loading expenses…</p>
