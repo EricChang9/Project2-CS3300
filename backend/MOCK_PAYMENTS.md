@@ -44,3 +44,28 @@ The endpoint consumes documents written by the payment-request API in GitHub iss
 with `householdId`, `debtorId`, `creditorId`, `currency`, `amountCents` (integer),
 and `status` (`OUTSTANDING` or `PAID`). Issue #19 supplies the creation and query
 endpoints. The emulator tests seed these documents directly.
+
+## Payment notification events
+
+Register a Spring bean implementing `PaymentNotificationObserver` to receive
+typed `PaymentNotification` events. Both event types include the household and
+request IDs, debtor and creditor IDs, currency, and amount in cents.
+
+- `PaymentRequestCreated` includes the expense ID and optional due date. Its ID
+  is `payment-request-created:{householdId}:{requestId}`.
+- `PaymentSucceeded` includes the attempt and settlement IDs. Its ID is
+  `payment-succeeded:{householdId}:{requestId}`.
+
+The payment endpoint publishes `PaymentSucceeded` after Firestore commits a new
+successful attempt. Issue #19's creation API can use `PaymentRequestCreation.create`.
+Its transaction callback authorizes the caller, derives request data from the
+stored expense share, and validates that the request can be created. The creation
+method writes an `OUTSTANDING` request and publishes `PaymentRequestCreated` after
+Firestore acknowledges the commit.
+
+Firestore may rerun transaction callbacks. Dispatch runs once after a successful
+return from the transaction. Rollbacks, failed mock payments, and idempotent
+payment replays produce no event. Delivery is synchronous and best effort. Each
+observer runs independently, and an observer exception leaves the committed
+change intact. A process exit or lost commit acknowledgment can prevent delivery.
+There is no automatic redelivery. Observers can use `eventId` as a deduplication key.

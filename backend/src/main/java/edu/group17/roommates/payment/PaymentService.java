@@ -1,13 +1,13 @@
 package edu.group17.roommates.payment;
 
-import com.google.api.core.ApiFuture;
 import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.FieldValue;
 import com.google.cloud.firestore.Firestore;
 import edu.group17.roommates.balance.Settlement;
 import edu.group17.roommates.balance.SettlementService;
 import edu.group17.roommates.household.HouseholdAccessGuard;
-import edu.group17.roommates.household.HouseholdStorageException;
+import edu.group17.roommates.notification.PaymentNotifications;
+import edu.group17.roommates.notification.PaymentSucceeded;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,35 +19,35 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
+
+import static edu.group17.roommates.payment.PaymentFirestore.await;
 
 @Service
 @ConditionalOnProperty(name = "app.firestore.enabled", havingValue = "true")
 public class PaymentService {
-    private static final Pattern RESOURCE_ID = Pattern.compile("[A-Za-z0-9_-]{1,128}");
     private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[A-Za-z0-9._~-]{1,128}");
 
     private final Firestore firestore;
     private final HouseholdAccessGuard access;
     private final SettlementService settlements;
+    private final PaymentNotifications notifications;
     private final Map<PaymentStatus, PaymentGateway> gateways = Map.of(
             PaymentStatus.SUCCEEDED, new MockPaymentGateway(PaymentStatus.SUCCEEDED),
             PaymentStatus.FAILED, new MockPaymentGateway(PaymentStatus.FAILED));
 
-    public PaymentService(Firestore firestore, HouseholdAccessGuard access, SettlementService settlements) {
+    public PaymentService(Firestore firestore, HouseholdAccessGuard access, SettlementService settlements,
+                          PaymentNotifications notifications) {
         this.firestore = firestore;
         this.access = access;
         this.settlements = settlements;
+        this.notifications = notifications;
     }
 
     public PaymentAttempt pay(String householdId, String requestId, String callerUid, String idempotencyKey,
                               PaymentStatus scenario) {
         if (callerUid == null || callerUid.isBlank()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        if (householdId == null || !RESOURCE_ID.matcher(householdId).matches()
-                || requestId == null || !RESOURCE_ID.matcher(requestId).matches()) {
+        if (!PaymentFirestore.validResourceId(householdId) || !PaymentFirestore.validResourceId(requestId)) {
             throw requestNotFound();
         }
         if (idempotencyKey == null || !IDEMPOTENCY_KEY.matcher(idempotencyKey).matches()) {
@@ -56,11 +56,11 @@ public class PaymentService {
         if (scenario == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment scenario is required");
 
         var householdRef = firestore.collection("households").document(householdId);
-        var requestRef = householdRef.collection("paymentRequests").document(requestId);
+        var requestRef = householdRef.collection(PaymentFirestore.REQUESTS).document(requestId);
         // An authenticated debtor's key identifies one attempt across requests within the household.
         String attemptId = attemptId(callerUid, idempotencyKey);
         var attemptRef = householdRef.collection("paymentAttempts").document(attemptId);
-        return await(firestore.runTransaction(transaction -> {
+        var outcome = await(firestore.runTransaction(transaction -> {
             var household = access.requireMember(transaction, householdId, callerUid);
             var request = await(transaction.get(requestRef));
             if (!request.exists() || !householdId.equals(request.getString("householdId"))) throw requestNotFound();
@@ -74,7 +74,7 @@ public class PaymentService {
                         || !scenario.name().equals(existingAttempt.getString("scenario"))) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency-Key already used for another attempt");
                 }
-                return readAttempt(existingAttempt);
+                return new PaymentOutcome(readAttempt(existingAttempt), false);
             }
             if (!"OUTSTANDING".equals(request.getString("status"))) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment request is no longer outstanding");
@@ -102,8 +102,14 @@ public class PaymentService {
             var attempt = new PaymentAttempt(attemptId, requestId, callerUid, creditorId, currency, amountCents,
                     result.attemptReference(), result.status(), settlementId);
             transaction.create(attemptRef, attemptFields(householdId, scenario, attempt));
-            return attempt;
+            return new PaymentOutcome(attempt, true);
         }));
+        var attempt = outcome.attempt();
+        if (outcome.newAttempt() && attempt.status() == PaymentStatus.SUCCEEDED) {
+            notifications.publish(new PaymentSucceeded(householdId, requestId, attempt.debtorId(), attempt.creditorId(),
+                    attempt.currency(), attempt.amountCents(), attempt.id(), attempt.settlementId()));
+        }
+        return attempt;
     }
 
     private static Map<String, Object> attemptFields(String householdId, PaymentStatus scenario, PaymentAttempt attempt) {
@@ -142,17 +148,5 @@ public class PaymentService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment request not found");
     }
 
-    private static <T> T await(ApiFuture<T> future) {
-        try {
-            return future.get(15, TimeUnit.SECONDS);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new HouseholdStorageException(exception);
-        } catch (ExecutionException | TimeoutException exception) {
-            for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-                if (cause instanceof ResponseStatusException status) throw status;
-            }
-            throw new HouseholdStorageException(exception);
-        }
-    }
+    private record PaymentOutcome(PaymentAttempt attempt, boolean newAttempt) {}
 }
