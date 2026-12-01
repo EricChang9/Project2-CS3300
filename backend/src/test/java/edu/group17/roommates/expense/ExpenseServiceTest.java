@@ -75,10 +75,10 @@ class ExpenseServiceTest {
 
     @Test void summarizesCategoriesByMonthWithoutMixingCurrencies() {
         when(store.listForSummary("home", "alice", YearMonth.parse("2026-11"))).thenReturn(List.of(
-                new ExpenseSummaryItem(1000L, "USD", ExpenseCategory.GROCERIES),
-                new ExpenseSummaryItem(250L, "USD", ExpenseCategory.GROCERIES),
-                new ExpenseSummaryItem(750L, "USD", ExpenseCategory.UTILITIES),
-                new ExpenseSummaryItem(500L, "EUR", ExpenseCategory.HOUSING)));
+                new ExpenseSummaryItem(1000L, "USD", ExpenseCategory.GROCERIES, 500L),
+                new ExpenseSummaryItem(250L, "USD", ExpenseCategory.GROCERIES, 0L),
+                new ExpenseSummaryItem(750L, "USD", ExpenseCategory.UTILITIES, 300L),
+                new ExpenseSummaryItem(500L, "EUR", ExpenseCategory.HOUSING, 200L)));
 
         var summary = service().summary("home", "alice", "2026-11");
 
@@ -87,13 +87,15 @@ class ExpenseServiceTest {
                 .map(MonthlySpending.CurrencyTotal::currency).toList());
         var eur = summary.currencies().get(0);
         assertEquals(500L, eur.totalCents());
+        assertEquals(200L, eur.personalShareCents());
         assertEquals(1, eur.expenseCount());
-        assertEquals(List.of(new MonthlySpending.CategoryTotal(ExpenseCategory.HOUSING, 500L)), eur.categories());
+        assertEquals(List.of(new MonthlySpending.CategoryTotal(ExpenseCategory.HOUSING, 500L, 200L)), eur.categories());
         var usd = summary.currencies().get(1);
         assertEquals(2000L, usd.totalCents());
+        assertEquals(800L, usd.personalShareCents());
         assertEquals(3, usd.expenseCount());
-        assertEquals(List.of(new MonthlySpending.CategoryTotal(ExpenseCategory.UTILITIES, 750L),
-                new MonthlySpending.CategoryTotal(ExpenseCategory.GROCERIES, 1250L)), usd.categories());
+        assertEquals(List.of(new MonthlySpending.CategoryTotal(ExpenseCategory.UTILITIES, 750L, 300L),
+                new MonthlySpending.CategoryTotal(ExpenseCategory.GROCERIES, 1250L, 500L)), usd.categories());
     }
 
     @Test void rejectsInvalidSummaryMonthsBeforeReadingStorage() {
@@ -109,7 +111,7 @@ class ExpenseServiceTest {
 
     @Test void handlesEmptyMonthlySummary() {
         when(store.listForSummary("home", "alice", YearMonth.parse("2026-10"))).thenReturn(List.of());
-        assertEquals(List.of(), service().summary("home", "alice", "2026-10").currencies());
+        assertEquals(new MonthlySpending("2026-10", List.of()), service().summary("home", "alice", "2026-10"));
     }
 
     @Test void boundsHistoryPageSizeBeforeQueryingStorage() {

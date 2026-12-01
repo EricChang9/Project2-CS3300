@@ -104,11 +104,21 @@ public class FirestoreExpenseStore implements ExpenseStore {
                 .whereGreaterThanOrEqualTo("expenseDate", month.atDay(1).toString())
                 .whereLessThan("expenseDate", month.plusMonths(1).atDay(1).toString())
                 .get()).getDocuments();
-        var items = new ArrayList<ExpenseSummaryItem>(documents.size());
+        var shares = new ArrayList<ApiFuture<DocumentSnapshot>>(documents.size());
         for (var document : documents) {
             if (!householdId.equals(document.getString("householdId"))) throw hidden();
+            shares.add(document.getReference().collection("shares").document(memberDocumentId(uid)).get());
+        }
+        var items = new ArrayList<ExpenseSummaryItem>(documents.size());
+        for (int i = 0; i < documents.size(); i++) {
+            var document = documents.get(i);
+            var share = await(shares.get(i));
+            Long amount = share.exists() ? share.getLong("amountCents") : 0L;
+            if (amount == null || amount < 0 || (share.exists() && !uid.equals(share.getString("participantId")))) {
+                throw new IllegalStateException("Stored personal expense share is invalid");
+            }
             items.add(new ExpenseSummaryItem(document.getLong("amountCents"),
-                    document.getString("currency"), ExpenseCategory.valueOf(document.getString("category"))));
+                    document.getString("currency"), ExpenseCategory.valueOf(document.getString("category")), amount));
         }
         return List.copyOf(items);
     }

@@ -39,6 +39,7 @@ class ExpenseIntegrationTest {
     @Autowired HouseholdService households;
     @Autowired InvitationService invitations;
     @Autowired ExpenseStore expenses;
+    @Autowired ExpenseService expenseService;
     @Autowired MockMvc mvc;
 
     private final String owner = "expense-owner/" + UUID.randomUUID();
@@ -66,6 +67,9 @@ class ExpenseIntegrationTest {
                 share.getReference().delete().get(10, TimeUnit.SECONDS);
             }
             expense.getReference().delete().get(10, TimeUnit.SECONDS);
+        }
+        for (var settlement : reference.collection("settlements").get().get(10, TimeUnit.SECONDS).getDocuments()) {
+            settlement.getReference().delete().get(10, TimeUnit.SECONDS);
         }
         for (var member : reference.collection("members").get().get(10, TimeUnit.SECONDS).getDocuments()) {
             member.getReference().delete().get(10, TimeUnit.SECONDS);
@@ -194,6 +198,103 @@ class ExpenseIntegrationTest {
         mvc.perform(get("/api/households/" + home.id() + "/expenses/" + otherExpense)
                         .header("Authorization", "Bearer " + token(owner)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test void summarizesSelectedMonthAndPersonalSharesWithoutIncludingSettlementsOrOtherHouseholds() throws Exception {
+        createSummaryExpense(home.id(), "2026-10-31", 900L, ExpenseCategory.GROCERIES,
+                owner, List.of(owner, roommate), null);
+        createSummaryExpense(home.id(), "2026-11-01", 1001L, ExpenseCategory.GROCERIES,
+                owner, List.of(owner, roommate), null);
+        createSummaryExpense(home.id(), "2026-11-15", 900L, ExpenseCategory.GROCERIES,
+                thirdMember, List.of(owner, roommate), Map.of(owner, 200L, roommate, 700L));
+        createSummaryExpense(home.id(), "2026-11-30", 500L, ExpenseCategory.UTILITIES,
+                roommate, List.of(owner, roommate), null);
+        createSummaryExpense(home.id(), "2026-11-20", 300L, ExpenseCategory.UTILITIES,
+                owner, List.of(roommate), null);
+        createSummaryExpense(home.id(), "2026-12-01", 400L, ExpenseCategory.GROCERIES,
+                owner, List.of(owner, roommate), null);
+        createSummaryExpense(home.id(), "2025-11-15", 700L, ExpenseCategory.HOUSING,
+                owner, List.of(owner), null);
+
+        otherHome = households.create("Other summary home", owner);
+        createSummaryExpense(otherHome.id(), "2026-11-12", 9999L, ExpenseCategory.HOUSING,
+                owner, List.of(owner), null);
+
+        firestore.collection("households").document(home.id()).collection("settlements")
+                .document("summary-test-payment").set(Map.of("householdId", home.id(), "fromUid", roommate,
+                        "toUid", owner, "currency", "USD", "amountCents", 400L))
+                .get(10, TimeUnit.SECONDS);
+
+        var ownerSummary = mvc.perform(get("/api/households/" + home.id() + "/expenses/summary")
+                        .param("month", "2026-11").header("Authorization", "Bearer " + token(owner)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.month").value("2026-11"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies.length()").value(1))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].totalCents").value(2701))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].personalShareCents").value(951))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].expenseCount").value(4))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].categories[0].category").value("UTILITIES"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].categories[0].totalCents").value(800))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].categories[0].personalShareCents").value(250))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].categories[1].category").value("GROCERIES"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].categories[1].totalCents").value(1901))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].categories[1].personalShareCents").value(701))
+                .andReturn();
+
+        var roommateSummary = mvc.perform(get("/api/households/" + home.id() + "/expenses/summary")
+                        .param("month", "2026-11").header("Authorization", "Bearer " + token(roommate)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].totalCents").value(2701))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].personalShareCents").value(1750))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].categories[0].personalShareCents").value(550))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].categories[1].personalShareCents").value(1200))
+                .andReturn();
+
+        assertNotEquals(ownerSummary.getResponse().getContentAsString(),
+                roommateSummary.getResponse().getContentAsString());
+        mvc.perform(get("/api/households/" + home.id() + "/expenses/summary")
+                        .param("month", "2026-11").header("Authorization", "Bearer " + token(outsider)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/households/" + otherHome.id() + "/expenses/summary")
+                        .param("month", "2026-11").header("Authorization", "Bearer " + token(owner)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies[0].totalCents").value(9999));
+        mvc.perform(get("/api/households/" + home.id() + "/expenses/summary")
+                        .param("month", "2026-09").header("Authorization", "Bearer " + token(owner)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.month").value("2026-09"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.currencies.length()").value(0));
+        mvc.perform(get("/api/households/" + home.id() + "/expenses/summary")
+                        .param("month", "2026-13").header("Authorization", "Bearer " + token(owner)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/households/" + home.id() + "/expenses/summary")
+                        .param("month", "2026-11"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private void createSummaryExpense(String householdId, String date, long amount, ExpenseCategory category,
+                                      String payer, List<String> participants, Map<String, Long> customShares) {
+        expenseService.create(householdId, owner, new ExpenseService.CreateExpense(category.name(), amount,
+                "USD", payer, participants, LocalDate.parse(date), category,
+                customShares == null ? SplitType.EQUAL : SplitType.CUSTOM, customShares));
     }
 
     private String createExpense(String householdId, String description, String date) throws Exception {
