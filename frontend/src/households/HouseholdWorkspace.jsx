@@ -11,6 +11,7 @@ import PaymentRequests from '../paymentRequests/PaymentRequests.jsx';
 import usePaymentRequests from '../paymentRequests/usePaymentRequests.js';
 import GmailConnection from '../gmail/GmailConnection.jsx';
 import useGmailConnection from '../gmail/useGmailConnection.js';
+import AccountSettings from '../settings/AccountSettings.jsx';
 
 function CreateHousehold() {
   const { create } = useHouseholds();
@@ -47,19 +48,28 @@ function CreateHousehold() {
   </section>;
 }
 
-export default function HouseholdWorkspace() {
+/** `tab` comes from the app shell, which shows the tab buttons in the page header. */
+export default function HouseholdWorkspace({ tab = 'household' }) {
   const { user } = useAuth();
   const { households, selectedHousehold, selectedId, select, loading, error, refresh } = useHouseholds();
   const [expenseRefresh, setExpenseRefresh] = useState(0);
   const [paymentRefresh, setPaymentRefresh] = useState(0);
   const refreshBalances = useCallback(() => setPaymentRefresh(version => version + 1), []);
   const paymentRequests = usePaymentRequests(selectedHousehold?.id);
+  // Gmail state lives here, outside both tabs, because payment reminders on the Household tab also use it.
   const gmail = useGmailConnection();
   return <div className="workspace">
     <div className="workspace-heading"><div><p className="eyebrow">YOUR SHARED SPACE</p>
       <h1>Welcome, {user.displayName || user.email || 'housemate'}.</h1><p className="muted">A little less admin. A little more feeling at home.</p></div>
-      <button className="secondary" onClick={() => refresh()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh households'}</button>
+      {tab === 'household' && <button className="secondary" onClick={() => refresh()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh households'}</button>}
     </div>
+    <div role="tabpanel" id="workspace-panel-settings" aria-labelledby="workspace-tab-settings" hidden={tab !== 'settings'}
+      className="settings-panel">
+      <AccountSettings />
+      <GmailConnection connection={gmail} />
+    </div>
+    {/* Both panels stay mounted so switching tabs keeps drafts and loaded data. */}
+    <div role="tabpanel" id="workspace-panel-household" aria-labelledby="workspace-tab-household" hidden={tab !== 'household'}>
     {error && <div className="error" role="alert">{error} <button className="text-button" onClick={() => refresh()} disabled={loading}>Try again</button></div>}
     <div className="workspace-grid"><aside className="card household-sidebar" aria-label="Your households">
       <p className="eyebrow">HOME BASE</p><h2>Your households</h2>
@@ -70,7 +80,7 @@ export default function HouseholdWorkspace() {
           <p className="field-help">You belong to {households.length} {households.length === 1 ? 'household' : 'households'}.</p></>}
       <div className="sidebar-note"><span aria-hidden="true">⌂</span><p>Shared life works better when everyone is on the same page.</p></div>
     </aside><div className="workspace-content">
-      {selectedHousehold ? <section className="card member-card" key={`members-${selectedHousehold.id}`} aria-labelledby="current-home-title">
+      {selectedHousehold && <section className="card member-card" key={`members-${selectedHousehold.id}`} aria-labelledby="current-home-title">
           <p className="eyebrow">CURRENT HOUSEHOLD</p><h2 id="current-home-title">{selectedHousehold.name}</h2>
           <h3>Housemates <span className="count-badge">{selectedHousehold.members.length}</span></h3>
           <ul className="member-list">{selectedHousehold.members.map(member => {
@@ -83,7 +93,7 @@ export default function HouseholdWorkspace() {
               {member.uid === selectedHousehold.createdBy && <span className="tag">Created this home</span>}
             </li>;
           })}</ul>
-        </section> : !loading && !error && <section className="empty-home"><div className="empty-icon" aria-hidden="true">⌂</div><h2>Your home starts here.</h2><p className="muted">Create a household and bring your shared space together.</p></section>}
+        </section>}
       {selectedHousehold && <HouseholdBalance key={`balances-${selectedHousehold.id}`} household={selectedHousehold}
         refreshToken={expenseRefresh + paymentRefresh} />}
       {selectedHousehold && <ExpenseEntryForm key={`expense-entry-${selectedHousehold.id}`} household={selectedHousehold}
@@ -91,7 +101,6 @@ export default function HouseholdWorkspace() {
       {selectedHousehold && <ExpenseHistory key={`expense-history-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh}
         paymentRequests={paymentRequests.items} paymentRequestsLoading={paymentRequests.loading} onRequestCreated={paymentRequests.refresh} />}
       {selectedHousehold && <MonthlySpending key={`monthly-spending-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh} />}
-      <GmailConnection connection={gmail} />
       {selectedHousehold && <PaymentRequests key={`requests-${selectedHousehold.id}`} household={selectedHousehold}
         items={paymentRequests.items} loading={paymentRequests.loading} error={paymentRequests.error} onRefresh={paymentRequests.refresh}
         onPaymentChanged={refreshBalances} gmail={gmail} />}
@@ -99,5 +108,6 @@ export default function HouseholdWorkspace() {
       <JoinHousehold />
       <CreateHousehold />
     </div></div>
+    </div>
   </div>;
 }

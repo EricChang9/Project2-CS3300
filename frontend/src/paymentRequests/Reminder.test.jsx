@@ -79,9 +79,10 @@ describe('manual payment request reminders', () => {
     fireEvent.click(await view.findByRole('button', { name: 'Send reminder' }));
 
     expect(await view.findByRole('alert')).toHaveTextContent('Gmail authorization is required to send the reminder.');
-    expect(view.getByRole('link', { name: 'Reconnect Gmail to send reminders.' })).toBeInTheDocument();
     expect(view.queryByRole('button', { name: 'Retry reminder' })).not.toBeInTheDocument();
-    const connection = within(screen.getByRole('region', { name: 'Gmail connection' }));
+    // The link opens the Settings tab, where Gmail is managed.
+    fireEvent.click(view.getByRole('link', { name: 'Reconnect Gmail to send reminders.' }));
+    const connection = within(await screen.findByRole('region', { name: 'Gmail connection' }));
     expect(connection.getByRole('button', { name: 'Reconnect Gmail' })).toBeEnabled();
     expect(reminderPosts(api)).toHaveLength(1);
   });

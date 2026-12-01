@@ -20,6 +20,8 @@ function renderWithGmail(handler) {
 }
 
 async function card() {
+  // Gmail lives on the Settings tab; selecting an already-selected tab is a no-op.
+  fireEvent.click(await screen.findByRole('tab', { name: 'Settings' }));
   return within(await screen.findByRole('region', { name: 'Gmail connection' }));
 }
 

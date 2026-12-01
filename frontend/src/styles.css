@@ -57,11 +57,22 @@ input::placeholder { color: #97a397; }
 .workspace-heading h1 { font-size: 32px; margin: 0 0 10px; overflow-wrap: anywhere; }
 .workspace-heading p { margin-bottom: 0; }
 .workspace-heading button { flex-shrink: 0; }
+.workspace-tabs { display: inline-flex; gap: 2px; padding: 4px; background: #eef3ec; border-radius: 11px; }
+.workspace-tab { background: none; border: 0; border-radius: 8px; color: #63766a; padding: 7px 14px; font-size: 14px; }
+.workspace-tab:hover { color: #23583f; }
+.workspace-tab[aria-selected="true"] { background: white; color: #193a35; box-shadow: 0 1px 4px #183c3018; }
+.settings-panel { display: grid; gap: 24px; max-width: 760px; }
+.settings-panel[hidden] { display: none; }
+.account-identity { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; }
+.account-fields { display: grid; gap: 6px; margin: 0; }
+.account-fields div { display: flex; gap: 12px; }
+.account-fields dt { width: 56px; color: #6c7b70; font-size: 14px; }
+.account-fields dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
 .workspace-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 24px; }
 .workspace-content { display: grid; gap: 24px; }
 .workspace h2 { font-size: 22px; margin: 0 0 12px; }
 .workspace h3 { font-size: 14px; letter-spacing: 0; margin: 26px 0 14px; }
-.household-sidebar { padding: 26px; }
+.household-sidebar { padding: 26px; align-self: stretch; }
 .sidebar-note { border-top: 1px solid #e5ebe0; margin-top: 28px; padding-top: 24px; font-size: 12px; color: #778477; }
 .sidebar-note > span { font-size: 28px; color: #78a181; }
 .inline-form { display: flex; align-items: start; gap: 12px; }
@@ -75,8 +86,6 @@ input::placeholder { color: #97a397; }
 .member-list li > div { min-width: 0; }
 .tag { margin-left: auto; background: #f2f5eb; border-radius: 6px; padding: 4px 8px; font-size: 10px; white-space: nowrap; color: #61764c; }
 .count-badge { margin-left: 6px; border-radius: 20px; background: #eaf1e3; padding: 2px 8px; font-size: 11px; }
-.empty-home { text-align: center; padding: 26px; }
-.empty-icon { font-size: 40px; color: #608b63; }
 .spaced-button { margin-top: 18px; }
 .invitation-result { background: #f6f9f2; border: 1px solid #e2ead9; padding: 0 18px 18px; border-radius: 10px; }
 .code-input { font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: 1px; }

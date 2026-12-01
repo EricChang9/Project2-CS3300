@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../App.jsx';
 import { fakeAuth, mockApi, response, sdkUser } from '../test/auth.js';
@@ -63,8 +63,11 @@ describe('account screens', () => {
     const call = fetchMock.mock.calls.find(([path]) => path === '/api/me');
     expect(call[1].headers.get('Authorization')).toBe('Bearer test-token');
     expect(call[1].credentials).toBe('omit');
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Account' })).getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('button', { name: 'Sign in', exact: true })).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
     expect(screen.queryByText('Welcome, Alice.')).not.toBeInTheDocument();
     expect(client.signOut).toHaveBeenCalledTimes(1);
   });

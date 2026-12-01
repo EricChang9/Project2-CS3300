@@ -20,7 +20,7 @@ A `SUCCEEDED` receipt shows the request as paid and refreshes the request list, 
 
 ## Gmail and reminders
 
-The signed-in workspace shows Gmail connection status and provides connect, reconnect, and disconnect controls. The browser includes same-origin credentials on the connect request so the backend can set the consent binding cookie. After the callback returns to the workspace, the app shows the consent outcome and reads the current connection status from the backend.
+The workspace's **Settings** tab (`#settings`) shows Gmail connection status and provides connect, reconnect, and disconnect controls, next to the account details and Sign out. The browser includes same-origin credentials on the connect request so the backend can set the consent binding cookie. When the callback returns to the workspace (`/?gmail=...`), the app opens the Settings tab, shows the consent outcome, and reads the current connection status from the backend. On a request's detail view, the "Connect Gmail to send reminders" link opens the Settings tab.
 
 An outstanding request shows reminder controls on its creditor's detail view. Sending requires a Gmail connection. A pending or interrupted reminder uses the same idempotency key when checked again, including after a reload in the same tab. A confirmed retryable failure starts a new attempt when the creditor chooses Retry reminder. When delivery is unconfirmed, Check reminder status replays the existing attempt.
 
