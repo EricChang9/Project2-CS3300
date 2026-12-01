@@ -3,7 +3,9 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import { formatBalanceCents } from '../expenses/money.js';
 import { paymentRequestPath, requestErrorMessage } from './api.js';
 import MockPaymentForm from './MockPaymentForm.jsx';
+import ReminderControls from './ReminderControls.jsx';
 import useMockPayments from './useMockPayments.js';
+import usePaymentReminders from './usePaymentReminders.js';
 
 function memberName(household, uid) {
   const member = household.members?.find(item => item.uid === uid);
@@ -43,7 +45,7 @@ function RequestList({ title, items, household, onSelect }) {
   </section>;
 }
 
-export default function PaymentRequests({ household, items = [], loading = false, error = '', onRefresh, onPaymentChanged }) {
+export default function PaymentRequests({ household, items = [], loading = false, error = '', onRefresh, onPaymentChanged, gmail }) {
   const { user, request } = useAuth();
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -51,6 +53,9 @@ export default function PaymentRequests({ household, items = [], loading = false
   const [detailError, setDetailError] = useState('');
   const [detailVersion, setDetailVersion] = useState(0);
   const payments = useMockPayments(household.id, refreshAfterPayment);
+  const reminders = usePaymentReminders(household.id, {
+    onAuthorizationRequired: gmail?.requireReauthorization, onRequestChanged: refresh,
+  });
 
   useEffect(() => {
     if (!selectedId) return undefined;
@@ -83,6 +88,10 @@ export default function PaymentRequests({ household, items = [], loading = false
     && !paid && attempt?.phase !== 'blocked';
   const confirmedByRefresh = attempt?.phase === 'retry' && currentDetail?.status === 'PAID';
   const paymentMessage = confirmedByRefresh ? '' : attempt?.message;
+  const canRemind = currentDetail?.creditorId === user.uid && currentDetail.status === 'OUTSTANDING';
+  const reminder = selectedId ? reminders.getAttempt(selectedId) : null;
+  const reminderBusy = reminder?.phase === 'sending';
+  const reminderNotice = ['sent', 'checking'].includes(reminder?.phase);
 
   useEffect(() => {
     if (confirmedByRefresh) onPaymentChanged?.();
@@ -98,17 +107,24 @@ export default function PaymentRequests({ household, items = [], loading = false
     onPaymentChanged?.();
   }
 
+  function backToRequests() {
+    reminders.leaveDetail(selectedId);
+    setSelectedId(null);
+  }
+
   return <section className="card payment-requests" aria-labelledby="payment-requests-title">
     <div className="payment-requests-heading">
       <div><p className="eyebrow">KEEP TRACK</p><h2 id="payment-requests-title">Payment requests</h2></div>
-      <button type="button" className="secondary" onClick={refresh} disabled={loading || paying}>Refresh requests</button>
+      <button type="button" className="secondary" onClick={refresh} disabled={loading || paying || reminderBusy}>Refresh requests</button>
     </div>
     {error && <p role="alert" className="error">{error}</p>}
     {paymentMessage && <p role={paid ? 'status' : 'alert'} className={paid ? 'notice' : 'error'}>{paymentMessage}</p>}
+    {reminder?.message && (canRemind || reminder.phase === 'blocked') &&
+      <p role={reminderNotice ? 'status' : 'alert'} className={reminderNotice ? 'notice' : 'error'}>{reminder.message}</p>}
     {loading ? <p role="status">Loading payment requests…</p>
       : error ? <button type="button" className="secondary" onClick={refresh}>Try again</button>
         : selectedId ? <div className="payment-request-detail">
-          <button type="button" className="text-button" disabled={paying} onClick={() => setSelectedId(null)}>← Back to requests</button>
+          <button type="button" className="text-button" disabled={paying || reminderBusy} onClick={backToRequests}>← Back to requests</button>
           {detailLoading ? <p role="status">Loading request…</p>
             : detailError ? <div><p role="alert" className="error">{detailError}</p>
               <button type="button" className="secondary" onClick={() => setDetailVersion(value => value + 1)}>Try again</button></div>
@@ -116,7 +132,8 @@ export default function PaymentRequests({ household, items = [], loading = false
                 <RequestFields item={{ ...selectedSummary, ...currentDetail, status: paid ? 'PAID' : currentDetail.status }}
                   household={household} />
                 {canPay && <MockPaymentForm key={selectedId} attempt={attempt}
-                  onSubmit={scenario => payments.submit(selectedId, scenario)} />}</>}
+                  onSubmit={scenario => payments.submit(selectedId, scenario)} />}
+                {canRemind && <ReminderControls gmail={gmail} attempt={reminder} onSend={() => reminders.submit(selectedId)} />}</>}
         </div>
           : <div className="payment-request-groups">
             <RequestList title="Sent requests" items={sent} household={household} onSelect={setSelectedId} />

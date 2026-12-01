@@ -18,4 +18,10 @@ An authenticated debtor can select a simulated success or failure on an outstand
 
 A `SUCCEEDED` receipt shows the request as paid and refreshes the request list, details, and household balances. A `FAILED` receipt leaves the request outstanding and allows a new attempt. If the result is unknown after a transport or server error, Retry payment sends the original scenario and key.
 
-Run the focused UI tests from the `frontend` directory with `npm test -- src/paymentRequests`. Run `npm test` and `npm run build` before merging.
+## Gmail and reminders
+
+The signed-in workspace shows Gmail connection status and provides connect, reconnect, and disconnect controls. The browser includes same-origin credentials on the connect request so the backend can set the consent binding cookie. After the callback returns to the workspace, the app shows the consent outcome and reads the current connection status from the backend.
+
+An outstanding request shows reminder controls on its creditor's detail view. Sending requires a Gmail connection. A pending or interrupted reminder uses the same idempotency key when checked again, including after a reload in the same tab. A confirmed retryable failure starts a new attempt when the creditor chooses Retry reminder. When delivery is unconfirmed, Check reminder status replays the existing attempt.
+
+Run the focused UI tests from the `frontend` directory with `npm test -- src/paymentRequests src/gmail`. Run `npm test` and `npm run build` before merging.
