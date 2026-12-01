@@ -14,6 +14,18 @@ The backend remains responsible for authorization, validating unsettled shares a
 
 ## Mock payments
 
+Expense entry defaults to **Automatically send payment requests**. When the
+signed-in user is the payer, saving sends a request for each other current
+household participant with a positive share in the saved server response.
+Uncheck the option to request shares later. When someone else paid, the option
+is disabled because only that payer can request payment.
+
+The expense saves before requests are sent. A partial failure keeps the expense
+and successful requests, identifies the remaining housemates, and offers
+**Retry failed requests** without saving another expense. Existing active
+requests count as ready after an uncertain response. Requests have no due date
+by default and do not send Gmail reminders or transfer money.
+
 An authenticated debtor can select a simulated success or failure on an outstanding request. The form sends only the scenario to `POST /api/households/{householdId}/payment-requests/{requestId}/pay` with an `Idempotency-Key` header. The simulation transfers no money.
 
 A `SUCCEEDED` receipt shows the request as paid and refreshes the request list, details, and household balances. A `FAILED` receipt leaves the request outstanding and allows a new attempt. If the result is unknown after a transport or server error, Retry payment sends the original scenario and key.
