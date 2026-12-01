@@ -34,6 +34,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/households/*/settlements").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/households/*/payment-requests/*/pay").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/households/*/payment-requests/*/reminders").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/households/*/expenses/*/messages",
+                        "/api/households/*/payment-requests/*/messages").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/households/*/expenses/*/messages",
+                        "/api/households/*/payment-requests/*/messages").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/households/*/invitations", "/api/invitations/redeem").authenticated()
                 .anyRequest().denyAll())
                 .build();

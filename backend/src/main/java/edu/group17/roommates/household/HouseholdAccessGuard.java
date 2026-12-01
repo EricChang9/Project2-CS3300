@@ -41,8 +41,18 @@ public class HouseholdAccessGuard {
 
     /** The resource reference is constructed by the service, never a client-supplied path. */
     public DocumentSnapshot requireResource(String householdId, String uid, DocumentReference resourceReference) {
-        requireMember(householdId, uid);
-        var resource = await(resourceReference.get());
+        return requireResource(householdId, uid, resourceReference, ref -> await(ref.get()));
+    }
+
+    public DocumentSnapshot requireResource(Transaction transaction, String householdId, String uid,
+                                            DocumentReference resourceReference) {
+        return requireResource(householdId, uid, resourceReference, ref -> await(transaction.get(ref)));
+    }
+
+    private DocumentSnapshot requireResource(String householdId, String uid, DocumentReference resourceReference,
+                                            Function<DocumentReference, DocumentSnapshot> read) {
+        requireMember(householdId, uid, read);
+        var resource = read.apply(resourceReference);
         if (!resource.exists() || !householdId.equals(resource.getString("householdId"))) throw hidden();
         return resource;
     }
