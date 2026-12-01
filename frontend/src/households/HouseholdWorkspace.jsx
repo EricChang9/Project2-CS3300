@@ -87,6 +87,7 @@ export default function HouseholdWorkspace() {
       {selectedHousehold && <HouseholdBalance key={`balances-${selectedHousehold.id}`} household={selectedHousehold}
         refreshToken={expenseRefresh + paymentRefresh} />}
       {selectedHousehold && <ExpenseEntryForm key={`expense-entry-${selectedHousehold.id}`} household={selectedHousehold}
+        onRequestsChanged={paymentRequests.refresh}
         onSaved={() => setExpenseRefresh(version => version + 1)} />}
       {selectedHousehold && <ExpenseHistory key={`expense-history-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh}
         paymentRequests={paymentRequests.items} paymentRequestsLoading={paymentRequests.loading} onRequestCreated={paymentRequests.refresh} />}
