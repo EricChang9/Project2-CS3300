@@ -4,9 +4,10 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import edu.group17.roommates.expense.ExpenseController;
+import edu.group17.roommates.payment.PaymentController;
 
 @RestControllerAdvice(assignableTypes = {HouseholdController.class, ExpenseController.class, edu.group17.roommates.invitation.InvitationController.class,
-        edu.group17.roommates.account.CurrentUserController.class})
+        edu.group17.roommates.account.CurrentUserController.class, PaymentController.class})
 public class HouseholdExceptionHandler {
     // Do not let Spring's default validation log include submitted invitation codes.
     @ExceptionHandler(MethodArgumentNotValidException.class)

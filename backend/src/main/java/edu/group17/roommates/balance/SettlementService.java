@@ -2,8 +2,10 @@ package edu.group17.roommates.balance;
 
 import com.google.api.core.ApiFuture;
 import com.google.cloud.Timestamp;
+import com.google.cloud.firestore.DocumentSnapshot;
 import com.google.cloud.firestore.FieldValue;
 import com.google.cloud.firestore.Firestore;
+import com.google.cloud.firestore.Transaction;
 import edu.group17.roommates.expense.FirestoreExpenseStore;
 import edu.group17.roommates.household.HouseholdAccessGuard;
 import edu.group17.roommates.household.HouseholdStorageException;
@@ -46,16 +48,10 @@ public class SettlementService {
         if (callerUid.equals(toUid)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot pay yourself");
         var householdRef = firestore.collection("households").document(householdId);
         var settlementRef = householdRef.collection("settlements").document(requestId);
+        var settlement = new Settlement(callerUid, toUid, currency, amountCents);
         return await(firestore.runTransaction(transaction -> {
             var household = access.requireMember(transaction, householdId, callerUid);
-            var rawMembers = household.get("memberIds");
-            if (!(rawMembers instanceof List<?> values)
-                    || values.stream().anyMatch(value -> !(value instanceof String))) {
-                throw new IllegalStateException("Stored household members are invalid");
-            }
-            var memberIds = new ArrayList<String>(values.size());
-            for (Object value : values) memberIds.add((String) value);
-            if (!memberIds.contains(toUid)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            if (!memberIds(household).contains(toUid)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 
             var existing = await(transaction.get(settlementRef));
             if (existing.exists()) {
@@ -68,26 +64,49 @@ public class SettlementService {
                 return new SettlementReceipt(requestId, householdId, callerUid, toUid, currency, amountCents);
             }
 
-            var balance = calculator.calculate(householdId, memberIds,
-                    expenses.listAllForBalances(transaction, householdId),
-                    settlements.listForHousehold(transaction, householdId));
-            var debt = balance.debts().stream()
-                    .filter(item -> callerUid.equals(item.debtorId()) && toUid.equals(item.creditorId())
-                            && currency.equals(item.currency()))
-                    .findFirst().orElse(null);
-            if (debt == null || amountCents > debt.amountCents()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Outstanding balance has changed");
-            }
-            transaction.create(settlementRef, Map.of(
-                    "householdId", householdId,
-                    "fromUid", callerUid,
-                    "toUid", toUid,
-                    "currency", currency,
-                    "amountCents", amountCents,
-                    "createdAt", Timestamp.now()));
-            transaction.update(householdRef, "settlementVersion", FieldValue.increment(1));
+            requireOutstandingBalance(transaction, household, settlement);
+            createSettlement(transaction, household, requestId, settlement);
             return new SettlementReceipt(requestId, householdId, callerUid, toUid, currency, amountCents);
         }));
+    }
+
+    /** Checks a proposed settlement against the debt in the caller's authorized transaction. */
+    public void requireOutstandingBalance(Transaction transaction, DocumentSnapshot household, Settlement settlement) {
+        String householdId = household.getId();
+        var balance = calculator.calculate(householdId, memberIds(household),
+                expenses.listAllForBalances(transaction, householdId),
+                settlements.listForHousehold(transaction, householdId));
+        boolean canSettle = balance.debts().stream().anyMatch(debt ->
+                settlement.fromUid().equals(debt.debtorId()) && settlement.toUid().equals(debt.creditorId())
+                        && settlement.currency().equals(debt.currency()) && settlement.amountCents() <= debt.amountCents());
+        if (!canSettle) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Outstanding balance has changed");
+        }
+    }
+
+    /** Queues a successful, balance-checked settlement alongside the caller's other transaction writes. */
+    public void createSettlement(Transaction transaction, DocumentSnapshot household, String settlementId,
+                                 Settlement settlement) {
+        var householdRef = household.getReference();
+        transaction.create(householdRef.collection("settlements").document(settlementId), Map.of(
+                "householdId", household.getId(),
+                "fromUid", settlement.fromUid(),
+                "toUid", settlement.toUid(),
+                "currency", settlement.currency(),
+                "amountCents", settlement.amountCents(),
+                "createdAt", Timestamp.now()));
+        // Serialize settlement writers that calculated their balance from this household snapshot.
+        transaction.update(householdRef, "settlementVersion", FieldValue.increment(1));
+    }
+
+    private static List<String> memberIds(DocumentSnapshot household) {
+        if (!(household.get("memberIds") instanceof List<?> values)
+                || values.stream().anyMatch(value -> !(value instanceof String))) {
+            throw new IllegalStateException("Stored household members are invalid");
+        }
+        var members = new ArrayList<String>(values.size());
+        for (Object value : values) members.add((String) value);
+        return members;
     }
 
     public record SettlementReceipt(String id, String householdId, String fromUid, String toUid,
