@@ -188,8 +188,9 @@ The browser smoke test exercises the real React → Vite proxy → Spring Boot
 connection. CI runs the same test using `npm ci` and Chromium. When it fails,
 GitHub Actions uploads the HTML report and failure traces/screenshots.
 
-GitHub Actions runs backend verification, frontend tests/builds, and the Playwright
-health smoke test on pushes and pull requests.
+GitHub Actions runs backend verification, frontend tests/builds, and both the
+Playwright health smoke test and an isolated household expense and payment flow
+on pushes and pull requests. See the [core browser flow guide](frontend/e2e/README.md).
 
 ## Optional Firestore emulator
 

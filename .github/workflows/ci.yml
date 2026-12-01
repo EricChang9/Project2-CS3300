@@ -68,6 +68,14 @@ jobs:
       - name: Run browser smoke test
         run: npm test
         working-directory: frontend/e2e
+      - name: Run isolated core-flow browser test
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/playwright"
+          npx --yes firebase-tools@15.36.0 emulators:exec \
+            --only firestore --project demo-roommate-expenses \
+            'npm --prefix frontend/e2e run test:core' \
+            2>&1 | tee "$RUNNER_TEMP/playwright/core-flow.log"
       - name: Upload Playwright failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -76,4 +84,7 @@ jobs:
           path: |
             frontend/e2e/playwright-report/
             frontend/e2e/test-results/
+            ${{ runner.temp }}/playwright/core-flow.log
+            firebase-debug.log
+            firestore-debug.log
           if-no-files-found: ignore
