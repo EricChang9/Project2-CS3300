@@ -90,7 +90,7 @@ async function checkBalance(page, householdPath, expectedCents, viewText) {
   await expect(balances.getByText(viewText, { exact: true })).toBeVisible();
 }
 
-test('housemates share expenses, request payment, and replay a simulated settlement safely', async ({ page: alice, browser, baseURL }) => {
+test('housemates share expenses, request payment, and replay a settlement safely', async ({ page: alice, browser, baseURL }) => {
   const bobContext = await browser.newContext({ baseURL, locale: 'en-US', timezoneId: 'UTC' });
   let householdId;
   let creatorAuthorization;
@@ -181,39 +181,24 @@ test('housemates share expenses, request payment, and replay a simulated settlem
       else await route.fulfill({ response });
     });
 
-    await test.step('A simulated failure leaves the payment request and balance outstanding', async () => {
-      await debtorRequests.getByRole('radio', { name: 'Failure', exact: true }).check();
-      await debtorRequests.getByRole('button', { name: 'Simulate payment' }).click();
-      await expect(debtorRequests.getByRole('alert')).toHaveText('Simulated payment failed. The request is still outstanding.');
-      await expect(debtorRequests.getByText('Outstanding', { exact: true })).toBeVisible();
-      expect(payCalls).toHaveLength(1);
-      expect(payCalls[0]).toMatchObject({ scenario: 'FAILED', status: 200, receipt: { status: 'FAILED', settlementId: null } });
-      const refreshed = await responseAfterClick(bob, detailPath, 'GET',
-        debtorRequests.getByRole('button', { name: 'Refresh requests' }));
-      expect(await refreshed.json()).toMatchObject({ id: request.id, status: 'OUTSTANDING', amountCents: 500 });
-      await checkBalance(bob, householdPath, 1075, 'You owe $10.75');
-    });
-
     await test.step('Retry a committed payment after a lost response without reducing the balance twice', async () => {
-      await debtorRequests.getByRole('radio', { name: 'Success', exact: true }).check();
-      await debtorRequests.getByRole('button', { name: 'Simulate payment' }).click();
+      await debtorRequests.getByRole('button', { name: 'Pay', exact: true }).click();
       const retry = debtorRequests.getByRole('button', { name: 'Retry payment' });
       await expect(retry).toBeEnabled();
-      expect(payCalls).toHaveLength(2);
-      expect(payCalls[1]).toMatchObject({ scenario: 'SUCCEEDED', status: 200, lost: true,
+      expect(payCalls).toHaveLength(1);
+      expect(payCalls[0]).toMatchObject({ scenario: 'SUCCEEDED', status: 200, lost: true,
         receipt: { requestId: request.id, amountCents: 500, status: 'SUCCEEDED' } });
-      expect(payCalls[1].key).toMatch(/^[A-Za-z0-9._~-]{1,128}$/);
-      expect(payCalls[1].key).not.toBe(payCalls[0].key);
+      expect(payCalls[0].key).toMatch(/^[A-Za-z0-9._~-]{1,128}$/);
       await checkBalance(bob, householdPath, 575, 'You owe $5.75');
 
       const refreshed = await responseAfterClick(bob, detailPath, 'GET', retry);
       expect(await refreshed.json()).toMatchObject({ id: request.id, dueDate, status: 'PAID', amountCents: 500 });
-      await expect(debtorRequests.getByText('Simulated payment succeeded. No money was transferred.')).toBeVisible();
+      await expect(debtorRequests.getByText('Marked as paid. No money was transferred.')).toBeVisible();
       await expect(debtorRequests.getByText('Paid', { exact: true })).toBeVisible();
-      await expect(debtorRequests.getByRole('button', { name: 'Simulate payment' })).toHaveCount(0);
-      expect(payCalls).toHaveLength(3);
-      expect(payCalls[2]).toMatchObject({ scenario: 'SUCCEEDED', key: payCalls[1].key, status: 200, lost: false });
-      expect(payCalls[2].receipt).toEqual(payCalls[1].receipt);
+      await expect(debtorRequests.getByRole('button', { name: 'Pay', exact: true })).toHaveCount(0);
+      expect(payCalls).toHaveLength(2);
+      expect(payCalls[1]).toMatchObject({ scenario: 'SUCCEEDED', key: payCalls[0].key, status: 200, lost: false });
+      expect(payCalls[1].receipt).toEqual(payCalls[0].receipt);
       await checkBalance(bob, householdPath, 575, 'You owe $5.75');
 
       await debtorRequests.getByRole('button', { name: /Back to requests/ }).click();

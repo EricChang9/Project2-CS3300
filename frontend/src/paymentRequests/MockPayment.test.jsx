@@ -16,7 +16,7 @@ const requestsUrl = '/api/households/maple/payment-requests';
 const requestUrl = `${requestsUrl}/${outstandingRequest.id}`;
 const paymentUrl = `${requestUrl}/pay`;
 const balancesUrl = '/api/households/maple/balances';
-const successMessage = 'Simulated payment succeeded. No money was transferred.';
+const successMessage = 'Marked as paid. No money was transferred.';
 
 function receipt(status) {
   return response({
@@ -68,7 +68,7 @@ function payments(api) {
   }));
 }
 
-describe('mock payment on a payment request', () => {
+describe('paying a payment request', () => {
   it('prevents duplicate clicks while pending and refreshes requests and balances after success', async () => {
     const pending = Promise.withResolvers();
     const api = renderPayment({ pay: async settle => {
@@ -76,16 +76,15 @@ describe('mock payment on a payment request', () => {
       return settle();
     } });
     const balances = within(await screen.findByRole('region', { name: 'Household balances' }));
-    await balances.findByRole('button', { name: 'Mark paid (demo)' });
+    await balances.findByRole('button', { name: 'Pay' });
     const view = await openRequest();
 
-    expect(view.getByText('This is a simulation. No money will be transferred.')).toBeInTheDocument();
-    expect(view.getByRole('radio', { name: 'Success' })).toBeChecked();
-    const submit = view.getByRole('button', { name: 'Simulate payment' });
+    expect(view.queryByRole('radio')).not.toBeInTheDocument();
+    expect(view.queryByText(/simulat/i)).not.toBeInTheDocument();
+    const submit = view.getByRole('button', { name: 'Pay' });
     fireEvent.click(submit);
-    const pendingSubmit = view.getByRole('button', { name: 'Simulating…' });
+    const pendingSubmit = view.getByRole('button', { name: 'Paying…' });
     expect(pendingSubmit).toBeDisabled();
-    expect(view.getByRole('radio', { name: 'Failure' })).toBeDisabled();
     fireEvent.click(pendingSubmit);
     await waitFor(() => expect(payments(api)).toHaveLength(1));
 
@@ -93,7 +92,7 @@ describe('mock payment on a payment request', () => {
     expect(await view.findByText(successMessage)).toHaveAttribute('role', 'status');
     expect(await view.findByText('Paid', { exact: true })).toBeInTheDocument();
     expect(await balances.findByText('Everyone is settled up.')).toBeInTheDocument();
-    expect(view.queryByRole('button', { name: 'Simulate payment' })).not.toBeInTheDocument();
+    expect(view.queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
     await expectPaidInReceivedList(view);
     expect(api.mock.calls.filter(([path]) => path === requestUrl).length).toBeGreaterThanOrEqual(2);
     expect(payments(api)).toEqual([{
@@ -101,30 +100,28 @@ describe('mock payment on a payment request', () => {
     }]);
   });
 
-  it('leaves the request and balances outstanding after a failed simulation and gives a new attempt a new key', async () => {
+  it('leaves the request and balances outstanding after a failed payment and gives a new attempt a new key', async () => {
     const api = renderPayment({ pay: () => receipt('FAILED') });
     const balances = within(await screen.findByRole('region', { name: 'Household balances' }));
-    await balances.findByRole('button', { name: 'Mark paid (demo)' });
+    await balances.findByRole('button', { name: 'Pay' });
     const view = await openRequest();
 
-    fireEvent.click(view.getByRole('radio', { name: 'Failure' }));
-    fireEvent.click(view.getByRole('button', { name: 'Simulate payment' }));
-    expect(await view.findByRole('alert')).toHaveTextContent('Simulated payment failed. The request is still outstanding.');
+    fireEvent.click(view.getByRole('button', { name: 'Pay' }));
+    expect(await view.findByRole('alert')).toHaveTextContent('Payment failed. The request is still outstanding.');
     expect(view.getByText('Outstanding', { exact: true })).toBeInTheDocument();
-    expect(balances.getByRole('button', { name: 'Mark paid (demo)' })).toBeInTheDocument();
+    expect(balances.getByRole('button', { name: 'Pay' })).toBeInTheDocument();
     expect(view.queryByText(successMessage)).not.toBeInTheDocument();
 
-    fireEvent.click(view.getByRole('radio', { name: 'Failure' }));
-    fireEvent.click(view.getByRole('button', { name: 'Simulate payment' }));
+    fireEvent.click(view.getByRole('button', { name: 'Pay' }));
     await view.findByRole('alert');
-    expect(payments(api).map(payment => payment.body)).toEqual([{ scenario: 'FAILED' }, { scenario: 'FAILED' }]);
+    expect(payments(api).map(payment => payment.body)).toEqual([{ scenario: 'SUCCEEDED' }, { scenario: 'SUCCEEDED' }]);
     const [first, second] = payments(api);
     expect(first.key).toBeTruthy();
     expect(second.key).toBeTruthy();
     expect(second.key).not.toBe(first.key);
   });
 
-  it.each(['network error', 'server error'])('reuses the same key and scenario after a %s', async failure => {
+  it.each(['network error', 'server error'])('reuses the same key after a %s', async failure => {
     let attempts = 0;
     const api = renderPayment({ pay: settle => {
       if (++attempts === 2) return settle();
@@ -132,7 +129,7 @@ describe('mock payment on a payment request', () => {
       return response({}, 503);
     } });
     const view = await openRequest();
-    fireEvent.click(view.getByRole('button', { name: 'Simulate payment' }));
+    fireEvent.click(view.getByRole('button', { name: 'Pay' }));
 
     const retry = await view.findByRole('button', { name: 'Retry payment' });
     expect(view.getByRole('alert')).toBeInTheDocument();
@@ -152,10 +149,10 @@ describe('mock payment on a payment request', () => {
       throw new TypeError('Connection lost after settlement');
     } });
     const balances = within(await screen.findByRole('region', { name: 'Household balances' }));
-    await balances.findByRole('button', { name: 'Mark paid (demo)' });
+    await balances.findByRole('button', { name: 'Pay' });
     const view = await openRequest();
 
-    fireEvent.click(view.getByRole('button', { name: 'Simulate payment' }));
+    fireEvent.click(view.getByRole('button', { name: 'Pay' }));
     expect(await view.findByRole('button', { name: 'Retry payment' })).toBeInTheDocument();
     expect(view.getByText('Outstanding', { exact: true })).toBeInTheDocument();
     fireEvent.click(view.getByRole('button', { name: 'Refresh requests' }));
@@ -177,18 +174,17 @@ describe('mock payment on a payment request', () => {
     const view = await openRequest();
 
     expect(view.getByText(label, { exact: true })).toBeInTheDocument();
-    expect(view.queryByRole('button', { name: 'Simulate payment' })).not.toBeInTheDocument();
-    expect(view.queryByRole('group', { name: 'Simulated outcome' })).not.toBeInTheDocument();
+    expect(view.queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
     expect(payments(api)).toHaveLength(0);
   });
 
   it('reports a server authorization rejection and removes the payment action', async () => {
     const api = renderPayment({ pay: () => response({}, 403) });
     const view = await openRequest();
-    fireEvent.click(view.getByRole('button', { name: 'Simulate payment' }));
+    fireEvent.click(view.getByRole('button', { name: 'Pay' }));
 
     expect(await view.findByRole('alert')).toHaveTextContent('You are not allowed to pay this request.');
-    expect(view.queryByRole('button', { name: 'Simulate payment' })).not.toBeInTheDocument();
+    expect(view.queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
     expect(view.queryByRole('button', { name: 'Retry payment' })).not.toBeInTheDocument();
     expect(view.queryByText(successMessage)).not.toBeInTheDocument();
     expect(payments(api)).toHaveLength(1);
@@ -200,14 +196,14 @@ describe('mock payment on a payment request', () => {
       return response({}, 409);
     } });
     const balances = within(await screen.findByRole('region', { name: 'Household balances' }));
-    await balances.findByRole('button', { name: 'Mark paid (demo)' });
+    await balances.findByRole('button', { name: 'Pay' });
     const view = await openRequest();
 
-    fireEvent.click(view.getByRole('button', { name: 'Simulate payment' }));
+    fireEvent.click(view.getByRole('button', { name: 'Pay' }));
     expect(await view.findByRole('alert')).toHaveTextContent(/request or balance has changed/i);
     expect(await view.findByText('Paid', { exact: true })).toBeInTheDocument();
     expect(await balances.findByText('Everyone is settled up.')).toBeInTheDocument();
-    expect(view.queryByRole('button', { name: 'Simulate payment' })).not.toBeInTheDocument();
+    expect(view.queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
     expect(view.queryByText(successMessage)).not.toBeInTheDocument();
     await expectPaidInReceivedList(view);
     expect(payments(api)).toHaveLength(1);

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { formatBalanceCents } from '../expenses/money.js';
 import { paymentRequestPath, requestErrorMessage } from './api.js';
-import MockPaymentForm from './MockPaymentForm.jsx';
+import PayButton from './PayButton.jsx';
 import ReminderControls from './ReminderControls.jsx';
 import useMockPayments from './useMockPayments.js';
 import usePaymentReminders from './usePaymentReminders.js';
@@ -132,8 +132,7 @@ export default function PaymentRequests({ household, items = [], loading = false
               : currentDetail && <><h3>{expenseName(currentDetail)}</h3>
                 <RequestFields item={{ ...selectedSummary, ...currentDetail, status: paid ? 'PAID' : currentDetail.status }}
                   household={household} />
-                {canPay && <MockPaymentForm key={selectedId} attempt={attempt}
-                  onSubmit={scenario => payments.submit(selectedId, scenario)} />}
+                {canPay && <PayButton attempt={attempt} onPay={() => payments.submit(selectedId)} />}
                 {canRemind && <ReminderControls gmail={gmail} attempt={reminder} onSend={() => reminders.submit(selectedId)} />}
                 <DiscussionThread key={`${household.id}:request:${selectedId}`} householdId={household.id} parentType="payment-request" parentId={selectedId} /></>}
         </div>
