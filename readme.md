@@ -243,8 +243,9 @@ uses `limit` (default 20, maximum 50) and an opaque `cursor` returned as
 ID descending, so entries on the same date have a stable order. Each page
 returns `{ "items": [...], "nextCursor": "..." }`; a null cursor means there
 are no more results. Cursors are scoped to the household and should be passed
-back unchanged. The required composite index is declared in
-`firestore.indexes.json`.
+back unchanged. Ordering by `expenseDate` then document ID (same direction) is
+served by Firestore's automatic single-field index, so `firestore.indexes.json`
+declares no composite indexes. Production Firestore rejects unnecessary ones.
 
 ## Docker and Cloud Run
 
