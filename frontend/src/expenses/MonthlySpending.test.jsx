@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { describe, expect, it } from 'vitest';
 import App from '../App.jsx';
 import { fakeAuth, mockApi, response, sdkUser } from '../test/auth.js';
+import { backToHousehold, openAddExpense } from '../test/addExpense.js';
 
 const home = id => ({ id, name: id === 'maple' ? 'Maple House' : 'Cedar House',
   createdBy: 'alice', members: [{ uid: 'alice', username: 'Alice' }] });
@@ -101,9 +102,12 @@ describe('monthly spending', () => {
     render(<App authClient={fakeAuth(sdkUser())} />);
     const view = await screen.findByRole('region', { name: 'Monthly spending' });
     expect(await within(view).findByText('No expenses recorded for this month.')).toBeInTheDocument();
+    await openAddExpense();
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Internet bill' } });
     fireEvent.change(screen.getByLabelText('Amount (USD)'), { target: { value: '3.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save expense' }));
+    await screen.findByRole('status', { name: 'Expense saved' });
+    await backToHousehold();
     const newTable = await within(panel()).findByRole('table', { name: 'Spending by category (USD)' });
     expect(within(newTable).getByRole('row', { name: 'Grand total $15.00 $6.50' })).toBeInTheDocument();
     expect(reads).toBeGreaterThanOrEqual(2);

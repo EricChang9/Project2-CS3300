@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, it } from 'vitest';
 import App from '../App.jsx';
 import { fakeAuth, mockApi, response, sdkUser } from '../test/auth.js';
+import { backToHousehold, openAddExpense } from '../test/addExpense.js';
 
 const maple = {
   id: 'maple', name: 'Maple House', createdBy: 'alice', createdAt: '2026-11-17T20:00:00Z',
@@ -74,11 +75,13 @@ describe('expense history and details', () => {
     });
     render(<App authClient={fakeAuth(sdkUser())} />);
     await screen.findByText('No expenses have been recorded for this household yet.');
+    await openAddExpense();
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'New expense' } });
     fireEvent.change(screen.getByLabelText('Amount (USD)'), { target: { value: '10.01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save expense' }));
+    expect(await screen.findByRole('status', { name: 'Expense saved' })).toBeInTheDocument();
+    await backToHousehold();
     expect(await screen.findByRole('button', { name: 'View New expense' })).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Expense saved' })).toBeInTheDocument();
     expect(listRequests).toBeGreaterThanOrEqual(2);
     expect(fetchMock.mock.calls.some(([path, options]) => path === '/api/households/maple/expenses' && options.method === 'POST')).toBe(true);
   });

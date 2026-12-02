@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { describe, expect, it, vi } from 'vitest';
 import App from '../App.jsx';
 import { fakeAuth, mockApi, response, sdkUser } from '../test/auth.js';
+import { backToHousehold, openAddExpense } from '../test/addExpense.js';
 
 const home = (id = 'maple', name = 'Maple House') => ({
   id, name, createdBy: 'alice', createdAt: '2026-11-17T20:00:00Z',
@@ -109,9 +110,12 @@ describe('household balance view', () => {
     render(<App authClient={fakeAuth(sdkUser())} />);
     await screen.findByText('Everyone is settled up.');
 
+    await openAddExpense();
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Internet bill' } });
     fireEvent.change(screen.getByLabelText('Amount (USD)'), { target: { value: '3.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save expense' }));
+    await screen.findByRole('status', { name: 'Expense saved' });
+    await backToHousehold();
     expect(await within(panel()).findByText('You’re owed $1.50')).toBeInTheDocument();
     expect(balanceReads).toBeGreaterThanOrEqual(2);
     expect(fetchMock.mock.calls.some(([path, requestOptions]) => path === '/api/households/maple/expenses'

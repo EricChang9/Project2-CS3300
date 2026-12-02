@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest';
 import App from '../App.jsx';
 import { fakeAuth, mockApi, response, sdkUser } from '../test/auth.js';
+import { openAddExpense } from '../test/addExpense.js';
 
 const members = [
   { uid: 'alice', username: 'Alice' },
@@ -29,7 +30,7 @@ function renderWorkspace(createExpense = () => response({}, 201), createRequest 
 }
 
 async function readyForm() {
-  await screen.findByRole('heading', { name: 'Add an expense' });
+  await openAddExpense();
 }
 
 describe('household expense entry', () => {

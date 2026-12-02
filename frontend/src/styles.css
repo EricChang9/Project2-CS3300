@@ -81,6 +81,11 @@ input::placeholder { color: #97a397; }
 .household-banner { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-bottom: 28px; }
 .household-banner .eyebrow { margin-bottom: 6px; }
 .workspace .household-banner h2 { font-size: 34px; margin: 0; overflow-wrap: anywhere; }
+.household-banner-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.workspace-grid[hidden] { display: none; }
+.add-expense-screen { max-width: 760px; margin: 0 auto; }
+.back-link { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 6px 0; margin-bottom: 20px; color: #226d55; font-size: 14px; }
+.back-link:hover { text-decoration: underline; }
 .housemates-menu { position: relative; }
 .housemates-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; background: #eef3ec; border-radius: 999px; padding: 5px 14px 5px 5px; font-size: 14px; font-weight: 700; color: #23583f; }
 .housemates-menu > summary::-webkit-details-marker { display: none; }

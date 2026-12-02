@@ -49,9 +49,10 @@ export default function useWorkspaceTab() {
   return [tab, select];
 }
 
-/** Leaves Settings without adding a history entry, e.g. when signing out. */
+/** Leaves Settings (or any workspace screen) without adding a history entry, e.g. when signing out. */
 export function clearWorkspaceTab() {
-  if (window.location.hash === SETTINGS_HASH) {
+  // Also leaves the Add expense screen, so the next sign-in starts on the household page.
+  if (window.location.hash) {
     window.history.replaceState(window.history.state, '', urlForTab('household'));
     // replaceState fires no event; tell the app shell's tab state to resync.
     window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
