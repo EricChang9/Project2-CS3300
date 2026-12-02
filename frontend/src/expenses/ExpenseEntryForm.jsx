@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { calculateEqualShares, formatCents, parseMoneyToCents } from './money.js';
+import { paymentRequestsPath } from '../paymentRequests/api.js';
 
 const CATEGORIES = [
   ['HOUSING', 'Housing'],
@@ -31,7 +32,7 @@ function failureMessage(error) {
   return 'We could not save this expense. Please try again.';
 }
 
-export default function ExpenseEntryForm({ household, onSaved }) {
+export default function ExpenseEntryForm({ household, onSaved, onRequestsChanged }) {
   const { user, request } = useAuth();
   const members = useMemo(() => household.members || [], [household.members]);
   const memberIds = useMemo(() => members.map(member => member.uid), [members]);
@@ -48,6 +49,8 @@ export default function ExpenseEntryForm({ household, onSaved }) {
   const [error, setError] = useState('');
   const [savedExpense, setSavedExpense] = useState(null);
   const [validationError, setValidationError] = useState('');
+  const [autoRequest, setAutoRequest] = useState(true);
+  const [requestProgress, setRequestProgress] = useState(null);
 
   const amountCents = parseMoneyToCents(amount);
   const equalShares = calculateEqualShares(amountCents, participantIds);
@@ -69,6 +72,7 @@ export default function ExpenseEntryForm({ household, onSaved }) {
       setter(event.target.value);
       setError('');
       setSavedExpense(null);
+      setRequestProgress(null);
       setValidationError('');
     };
   }
@@ -82,6 +86,7 @@ export default function ExpenseEntryForm({ household, onSaved }) {
     });
     setError('');
     setSavedExpense(null);
+    setRequestProgress(null);
     setValidationError('');
   }
 
@@ -94,6 +99,34 @@ export default function ExpenseEntryForm({ household, onSaved }) {
     setExpenseDate(today());
     setSplitType('EQUAL');
     setCustomAmounts({});
+    setAutoRequest(true);
+  }
+
+  async function sendRequests(expense, debtorIds, completed = 0) {
+    const failed = [];
+    let sent = completed;
+    for (const debtorId of debtorIds) {
+      try {
+        await request(paymentRequestsPath(household.id), {
+          method: 'POST', body: JSON.stringify({ expenseId: expense.id, debtorId }),
+        });
+        sent++;
+      } catch (failure) {
+        // A previous attempt may have committed before its response was lost.
+        if (failure.status === 409) sent++;
+        else failed.push(debtorId);
+      }
+    }
+    setRequestProgress({ sent, failed });
+    onRequestsChanged?.();
+  }
+
+  async function retryRequests() {
+    if (pending || !savedExpense || !requestProgress?.failed.length) return;
+    setPending(true);
+    try {
+      await sendRequests(savedExpense, requestProgress.failed, requestProgress.sent);
+    } finally { setPending(false); }
   }
 
   async function submit(event) {
@@ -101,6 +134,7 @@ export default function ExpenseEntryForm({ household, onSaved }) {
     if (pending) return;
     setError('');
     setSavedExpense(null);
+    setRequestProgress(null);
     setValidationError('');
 
     if (!description.trim()) return setValidationError('Enter a description for this expense.');
@@ -133,6 +167,13 @@ export default function ExpenseEntryForm({ household, onSaved }) {
       setSavedExpense(created);
       resetForm();
       onSaved?.(created);
+      if (autoRequest && created.payerId === user.uid) {
+        const debtors = Object.entries(created.sharesCents || {})
+          .filter(([uid, cents]) => uid !== created.payerId && memberIds.includes(uid)
+            && Number.isSafeInteger(cents) && cents > 0)
+          .map(([uid]) => uid);
+        await sendRequests(created, debtors);
+      }
     } catch (failure) {
       if (failure.name !== 'AbortError') setError(failureMessage(failure));
     } finally {
@@ -156,6 +197,21 @@ export default function ExpenseEntryForm({ household, onSaved }) {
         const member = members.find(item => item.uid === uid);
         return <li key={uid}>{member ? displayName(member, user) : uid}: {formatCents(cents)}</li>;
       })}</ul>
+    </div>}
+    {requestProgress && <div>
+      <p role="status">{requestProgress.sent
+        ? `${requestProgress.sent} payment request${requestProgress.sent === 1 ? '' : 's'} ready.`
+        : requestProgress.failed.length ? 'Expense saved; payment requests still need to be sent.'
+          : 'No payment requests needed for this expense.'}</p>
+      {requestProgress.failed.length > 0 && <>
+        <p role="alert" className="error">The expense is saved, but requests to {requestProgress.failed.map(uid => {
+          const member = members.find(item => item.uid === uid);
+          return member ? displayName(member, user) : uid;
+        }).join(', ')} could not be sent. Retry them or request those shares from the expense details.</p>
+        <button type="button" className="secondary" disabled={pending} onClick={retryRequests}>
+          {pending ? 'Sending requests…' : 'Retry failed requests'}
+        </button>
+      </>}
     </div>}
     <form onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={pending}>
@@ -207,7 +263,7 @@ export default function ExpenseEntryForm({ household, onSaved }) {
                   value={customAmounts[member.uid] || ''}
                   onChange={event => {
                     setCustomAmounts(previous => ({ ...previous, [member.uid]: event.target.value }));
-                    setError(''); setSavedExpense(null); setValidationError('');
+                    setError(''); setSavedExpense(null); setRequestProgress(null); setValidationError('');
                   }} />
               </div>}
               {included && splitType === 'EQUAL' && share !== undefined &&
@@ -218,6 +274,14 @@ export default function ExpenseEntryForm({ household, onSaved }) {
         {splitType === 'CUSTOM' && <p className={`share-total${customAmountsValid && customTotal === amountCents ? ' share-total-valid' : ''}`}>
           Custom shares total {formatCents(customTotal)}{amountCents !== null ? ` of ${formatCents(amountCents)}` : ''}.
         </p>}
+        <label className="participant-choice">
+          <input type="checkbox" checked={autoRequest} disabled={payerId !== user.uid}
+            onChange={event => setAutoRequest(event.target.checked)} aria-describedby="auto-request-help" />
+          <span>Automatically send payment requests</span>
+        </label>
+        <p className="field-help" id="auto-request-help">{payerId === user.uid
+          ? 'Request each housemate’s positive share when you save. Uncheck to request shares later.'
+          : 'Only the person who paid can send payment requests. This expense will be saved without requests.'}</p>
       </fieldset>
       <button className="primary full-width" type="submit" disabled={pending || members.length === 0}>
         {pending ? 'Saving expense…' : 'Save expense'}

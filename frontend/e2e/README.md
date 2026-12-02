@@ -18,7 +18,11 @@ npx --yes firebase-tools@15.36.0 emulators:exec \
 
 Playwright starts its own loopback Spring Boot and Vite servers on ports 18080 and 15173. The test uses separate browser contexts for Alice and Bob. The test launcher signs local Firebase-shaped tokens for those two identities. Spring verifies them with the test public key, and the application stores data in the demo Firestore emulator. The test removes the household it creates, and the command stops the emulator when the suite exits.
 
-The browser exercises the real household, invitation, expense, balance, and mock payment flows. The launcher supplies test-only payment request creation, list, and detail routes while issue #19 is open. Those routes use stored expense shares and the same Firestore request documents as the real settlement endpoint. The harness is separate from the production build.
+The browser exercises the real household, invitation, expense, balance, payment request, and mock payment flows. The launcher adds only test identities and household cleanup. The harness is separate from the production build.
+
+The custom expense automatically sends Bob's request with the default checked
+option; the test verifies it in Bob's received-request API response. Groceries
+explicitly opts out so the manual request and optional due date remain covered.
 
 ## Independently calculated amounts
 

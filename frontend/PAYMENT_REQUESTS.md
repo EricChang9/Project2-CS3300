@@ -1,6 +1,6 @@
 # Payment-request frontend
 
-This UI depends on Issue #19, the payment-request creation and query API. Until that backend is merged, the UI can be tested with mocked responses but cannot create or list real requests.
+This UI uses the payment-request creation and query API from Issue #19, documented in [backend/PAYMENT_REQUESTS.md](../backend/PAYMENT_REQUESTS.md).
 
 The frontend expects these authenticated, household-scoped endpoints:
 
@@ -13,6 +13,18 @@ Each returned request must include `id`, `expenseId`, `creditorId`, `debtorId`, 
 The backend remains responsible for authorization, validating unsettled shares and due dates, preventing duplicate active requests, and transitioning to paid status. The frontend hides obviously ineligible actions and handles 400, 403, 404, and 409 responses.
 
 ## Mock payments
+
+Expense entry defaults to **Automatically send payment requests**. When the
+signed-in user is the payer, saving sends a request for each other current
+household participant with a positive share in the saved server response.
+Uncheck the option to request shares later. When someone else paid, the option
+is disabled because only that payer can request payment.
+
+The expense saves before requests are sent. A partial failure keeps the expense
+and successful requests, identifies the remaining housemates, and offers
+**Retry failed requests** without saving another expense. Existing active
+requests count as ready after an uncertain response. Requests have no due date
+by default and do not send Gmail reminders or transfer money.
 
 An authenticated debtor can select a simulated success or failure on an outstanding request. The form sends only the scenario to `POST /api/households/{householdId}/payment-requests/{requestId}/pay` with an `Idempotency-Key` header. The simulation transfers no money.
 

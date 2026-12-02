@@ -26,7 +26,7 @@ async function responseAfterClick(page, path, method, button, status = 200) {
   return response;
 }
 
-async function saveExpense(page, householdPath, expense) {
+async function saveExpense(page, householdPath, expense, autoRequests = true) {
   const form = page.getByRole('region', { name: 'Add an expense' });
   await form.getByLabel('Description').fill(expense.description);
   await form.getByLabel('Amount (USD)').fill(expense.amount);
@@ -35,6 +35,9 @@ async function saveExpense(page, householdPath, expense) {
   await form.getByLabel('Category').selectOption(expense.category);
   await form.getByRole('checkbox', { name: ALICE.name, exact: true }).check();
   await form.getByRole('checkbox', { name: BOB.name, exact: true }).check();
+  const automatic = form.getByRole('checkbox', { name: 'Automatically send payment requests' });
+  await expect(automatic).toBeChecked();
+  if (!autoRequests) await automatic.uncheck();
   if (expense.custom) {
     await form.getByRole('radio', { name: 'Set custom shares' }).check();
     for (const [name, amount] of Object.entries(expense.custom)) {
@@ -44,6 +47,8 @@ async function saveExpense(page, householdPath, expense) {
   const response = await responseAfterClick(page, `${householdPath}/expenses`, 'POST',
     form.getByRole('button', { name: 'Save expense' }), 201);
   await expect(form.getByRole('status', { name: 'Expense saved' })).toContainText(`${expense.description} saved.`);
+  await expect(form.getByRole('button', { name: 'Save expense' })).toBeEnabled();
+  if (autoRequests) await expect(form.getByText('1 payment request ready.', { exact: true })).toBeVisible();
   return response.json();
 }
 
@@ -102,12 +107,17 @@ test('housemates share expenses, request payment, and replay a simulated settlem
 
     const householdPath = `/api/households/${encodeURIComponent(householdId)}`;
     const groceries = await test.step('Save uneven equal and custom splits and check history and balances', async () => {
-      const equal = await saveExpense(alice, householdPath, GROCERIES);
+      // Opt out for groceries to retain manual-request/due-date coverage below.
+      const equal = await saveExpense(alice, householdPath, GROCERIES, false);
       expect(equal).toMatchObject({ amountCents: 1001, splitType: 'EQUAL', participantIds: [ALICE.id, BOB.id] });
       expect(equal.sharesCents).toEqual({ [ALICE.id]: 501, [BOB.id]: 500 });
       const custom = await saveExpense(alice, householdPath, SUPPLIES);
       expect(custom).toMatchObject({ amountCents: 815, splitType: 'CUSTOM' });
       expect(custom.sharesCents).toEqual({ [ALICE.id]: 240, [BOB.id]: 575 });
+      const listed = await responseAfterClick(bob, `${householdPath}/payment-requests`, 'GET',
+        bob.getByRole('region', { name: 'Payment requests' }).getByRole('button', { name: 'Refresh requests' }));
+      expect((await listed.json()).items).toEqual([expect.objectContaining({ expenseId: custom.id,
+        creditorId: ALICE.id, debtorId: BOB.id, amountCents: 575, status: 'OUTSTANDING', dueDate: null })]);
 
       const history = await openExpense(alice, SUPPLIES, 'Custom shares', '$2.40', '$5.75');
       await history.getByRole('button', { name: /Back to expenses/ }).click();
