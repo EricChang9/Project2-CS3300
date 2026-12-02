@@ -8,7 +8,7 @@ const home = (id, name, uid = 'alice') => ({ id, name, createdBy: uid, createdAt
 describe('household workspace', () => {
   it('shows a useful empty state without invented households', async () => {
     mockApi(); render(<App authClient={fakeAuth(sdkUser())} />);
-    expect(await screen.findByRole('heading', { name: 'Your home starts here.' })).toBeInTheDocument();
+    expect(await screen.findByText('No households yet. Create your first shared space to get started.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create household', exact: true })).toBeInTheDocument();
     expect(screen.queryByLabelText('Current household')).not.toBeInTheDocument();
   });
@@ -79,7 +79,7 @@ describe('household workspace', () => {
     render(<App authClient={fakeAuth(sdkUser())} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('We could not load your households.');
     failed = false; fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { name: 'Your home starts here.' })).toBeInTheDocument();
+    expect(await screen.findByText('No households yet. Create your first shared space to get started.')).toBeInTheDocument();
   });
 
   it('does not suggest another create when only the post-create refresh fails', async () => {

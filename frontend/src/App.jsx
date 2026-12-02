@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from './auth/AuthProvider.jsx';
 import AccountForm from './auth/AccountForm.jsx';
 import { HouseholdProvider } from './households/HouseholdProvider.jsx';
 import HouseholdWorkspace from './households/HouseholdWorkspace.jsx';
+import WorkspaceTabs from './settings/WorkspaceTabs.jsx';
+import useWorkspaceTab from './settings/useWorkspaceTab.js';
 
 function BackendStatus() {
   const [status, setStatus] = useState('Checking backend…');
@@ -20,15 +22,16 @@ function BackendStatus() {
 
 function AppContent() {
   const { phase, user, logout, message, retryVerification } = useAuth();
+  const [tab, selectTab] = useWorkspaceTab();
   return <div className="app-shell">
     <header className="site-header">
       <a className="brand" href="/" aria-label="Fair Share home"><span className="brand-mark" aria-hidden="true">f.</span>fair share<span className="brand-period">.</span></a>
-      <div className="header-actions"><BackendStatus />{user && <button className="secondary" onClick={logout}>Sign out</button>}</div>
+      <div className="header-actions">{user && <WorkspaceTabs tab={tab} onSelect={selectTab} />}<BackendStatus /></div>
     </header>
     <main>
       {phase === 'loading' ? <section className="card centered"><h1>Getting things ready.</h1><p role="status">Checking your account…</p></section>
       : phase === 'error' ? <section className="card centered"><h1>Let’s reconnect.</h1><p role="alert">{message}</p><button className="primary" onClick={retryVerification}>Try again</button><button className="text-button" onClick={logout}>Return to sign in</button></section>
-      : user ? <HouseholdProvider key={user.uid}><HouseholdWorkspace /></HouseholdProvider>
+      : user ? <HouseholdProvider key={user.uid}><HouseholdWorkspace tab={tab} /></HouseholdProvider>
       : <div className="auth-layout"><section className="welcome-copy">
           <p className="eyebrow">A LITTLE MORE HARMONY AT HOME</p><h1>Roommate Expenses</h1>
           <p className="hero-line">One home.<br />A fair share.</p>

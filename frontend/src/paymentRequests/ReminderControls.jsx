@@ -6,7 +6,8 @@ export default function ReminderControls({ gmail, attempt, onSend }) {
   if (gmail.status !== 'CONNECTED' && !sending) {
     const connectionAction = gmail.status === 'REAUTHORIZATION_REQUIRED' ? 'Reconnect Gmail'
       : gmail.status === 'UNAVAILABLE' ? 'Check Gmail connection' : 'Connect Gmail';
-    return <p className="field-help reminder-controls"><a href="#gmail-connection-title">
+    // Gmail is managed on the Settings tab, which opens from this hash.
+    return <p className="field-help reminder-controls"><a href="#settings">
       {connectionAction} to send reminders.
     </a></p>;
   }
