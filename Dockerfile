@@ -4,6 +4,12 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+# Firebase web config is public and baked into the bundle at build time (.env files are not copied in).
+ARG VITE_FIREBASE_API_KEY
+ARG VITE_FIREBASE_AUTH_DOMAIN
+ARG VITE_FIREBASE_PROJECT_ID
+ARG VITE_FIREBASE_APP_ID
+RUN test -n "$VITE_FIREBASE_API_KEY" || echo "warning: VITE_FIREBASE_* build args are empty; sign-in will not work" >&2
 RUN npm run build
 
 FROM maven:3.9.16-eclipse-temurin-21 AS backend
@@ -11,7 +17,8 @@ WORKDIR /app/backend
 COPY backend/pom.xml ./
 COPY backend/src ./src
 COPY --from=frontend /app/frontend/dist ./src/main/resources/static
-RUN mvn --batch-mode --no-transfer-progress package
+# Tests run in CI before deploy; skip them here so the image build needs no Firestore emulator.
+RUN mvn --batch-mode --no-transfer-progress -DskipTests package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

@@ -1,0 +1,120 @@
+name: Deploy to Cloud Run
+
+# Deploys only after "Build and test" passes on main, or when started by hand.
+on:
+  workflow_run:
+    workflows: [Build and test]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # lets GitHub prove its identity to GCP (Workload Identity Federation), so no key files
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION }}
+  SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+  REPOSITORY: ${{ vars.ARTIFACT_REPOSITORY }}
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # For workflow_run, deploy exactly the commit that passed the tests.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Check required configuration
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOY_SA: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          RUNTIME_SA: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+          FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+        run: |
+          missing=0
+          for name in PROJECT_ID REGION SERVICE REPOSITORY WIF_PROVIDER DEPLOY_SA RUNTIME_SA FIREBASE_API_KEY; do
+            if [ -z "${!name}" ]; then echo "::error::Repository variable for $name is not set (see DEPLOY.md)"; missing=1; fi
+          done
+          exit $missing
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push the image
+        id: image
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+        run: |
+          image="$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$SERVICE:${{ github.event.workflow_run.head_sha || github.sha }}"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build \
+            --build-arg VITE_FIREBASE_API_KEY \
+            --build-arg VITE_FIREBASE_AUTH_DOMAIN \
+            --build-arg VITE_FIREBASE_PROJECT_ID \
+            --build-arg VITE_FIREBASE_APP_ID \
+            -t "$image" .
+          docker push "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Deploy Firestore rules and indexes
+        run: npx --yes firebase-tools@15.36.0 deploy --only firestore:rules,firestore:indexes --project "$PROJECT_ID" --non-interactive
+
+      - name: Deploy to Cloud Run
+        env:
+          RUNTIME_SA: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+          FIREBASE_AUTH_PROJECT_ID: ${{ vars.FIREBASE_AUTH_PROJECT_ID || vars.GCP_PROJECT_ID }}
+          GMAIL_OAUTH_ENABLED: ${{ vars.GMAIL_OAUTH_ENABLED || 'false' }}
+          GMAIL_OAUTH_CLIENT_ID: ${{ vars.GMAIL_OAUTH_CLIENT_ID }}
+          GMAIL_OAUTH_REDIRECT_URI: ${{ vars.GMAIL_OAUTH_REDIRECT_URI }}
+          EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER || 'fake' }}
+        run: |
+          env_vars="FIRESTORE_ENABLED=true,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,FIREBASE_AUTH_PROJECT_ID=$FIREBASE_AUTH_PROJECT_ID"
+          env_vars="$env_vars,GMAIL_OAUTH_ENABLED=$GMAIL_OAUTH_ENABLED,EMAIL_PROVIDER=$EMAIL_PROVIDER"
+          secret_flags=()
+          if [ "$GMAIL_OAUTH_ENABLED" = "true" ]; then
+            env_vars="$env_vars,GMAIL_OAUTH_CLIENT_ID=$GMAIL_OAUTH_CLIENT_ID,GMAIL_OAUTH_REDIRECT_URI=$GMAIL_OAUTH_REDIRECT_URI"
+            # Secret values live in Secret Manager and never pass through GitHub.
+            secret_flags=(--set-secrets "GMAIL_OAUTH_CLIENT_SECRET=gmail-oauth-client-secret:latest,GMAIL_OAUTH_TOKEN_ENCRYPTION_KEY=gmail-oauth-token-encryption-key:latest")
+          fi
+          gcloud run deploy "$SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --image "${{ steps.image.outputs.image }}" \
+            --service-account "$RUNTIME_SA" \
+            --allow-unauthenticated \
+            --memory 1Gi --cpu 1 --cpu-boost \
+            --min-instances 0 --max-instances 3 \
+            --set-env-vars "$env_vars" \
+            "${secret_flags[@]}"
+
+      - name: Smoke test
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format 'value(status.url)')
+          echo "Deployed to $url"
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS "$url/api/health" | grep -q '"UP"'; then echo "Health check passed"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$url/api/health did not report UP"
+          exit 1

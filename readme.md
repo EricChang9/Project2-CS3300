@@ -261,11 +261,11 @@ Only the app shell, its assets, and `GET /api/health` are public. All other
 requests are denied until account authentication and authorization are built.
 Spring's default generated development user is not an implemented account system.
 
-Deployment is not configured or performed by this scaffold. Before deployment,
-choose a GCP project and region, create Firestore, configure a least-privilege
-runtime service account, publish the image to Artifact Registry, and deploy it
-to Cloud Run. Store future OAuth credentials/tokens in Secret Manager. No service
-account keys or OAuth tokens belong in the repository or container image.
+Pushes to `main` that pass CI deploy to Cloud Run through GitHub Actions
+(`.github/workflows/deploy.yml`). See [DEPLOY.md](DEPLOY.md) for the one-time GCP
+setup (`scripts/gcp-setup.sh`), the repository variables, and optional Gmail
+secrets. No service account keys or OAuth tokens belong in the repository or
+container image.
 
 ## Repository layout
 
@@ -275,6 +275,7 @@ frontend/                React app, Vite proxy, Vitest tests
 frontend/e2e/            Separate Playwright package and browser smoke test
 .github/workflows/       GitHub Actions build/test workflow
 Dockerfile               Combined frontend/backend container
+DEPLOY.md                Cloud Run deployment with GitHub Actions
 firebase.json            Local Firestore emulator configuration
 firestore.rules          Deny direct client database access
 ```
