@@ -65,13 +65,13 @@ describe('household balance view', () => {
   });
 
   it('shows a loading state while the backend balance is pending', async () => {
-    let resolveBalances;
+    const pending = Promise.withResolvers();
     mockApi(path => path === '/api/households' ? response([home()])
-      : path === balancePath('maple') ? new Promise(resolve => { resolveBalances = resolve; }) : undefined);
+      : path === balancePath('maple') ? pending.promise : undefined);
     render(<App authClient={fakeAuth(sdkUser())} />);
 
     expect(await screen.findByText('Loading balances…')).toBeInTheDocument();
-    await act(async () => resolveBalances(response(balances())));
+    await act(async () => pending.resolve(response(balances())));
     expect(await within(panel()).findByText('Everyone is settled up.')).toBeInTheDocument();
   });
 
@@ -128,7 +128,7 @@ describe('household balance view', () => {
   });
 });
 
-describe('simulated payment settlement', () => {
+describe('paying a balance', () => {
   it('records a payment for the current user and refreshes the balance', async () => {
     vi.stubGlobal('crypto', { randomUUID: () => 'bd0f6a7b-7836-4851-a5ea-3542da3b287f' });
     let paid = false;
@@ -146,10 +146,10 @@ describe('simulated payment settlement', () => {
     render(<App authClient={fakeAuth(sdkUser())} />);
 
     const view = await screen.findByRole('region', { name: 'Household balances' });
-    await within(view).findByRole('button', { name: 'Mark paid (demo)' });
-    fireEvent.click(within(view).getByRole('button', { name: 'Mark paid (demo)' }));
+    await within(view).findByRole('button', { name: 'Pay' });
+    fireEvent.click(within(view).getByRole('button', { name: 'Pay' }));
     expect(await within(view).findByText('Everyone is settled up.')).toBeInTheDocument();
-    expect(within(view).getByText('Simulated payment recorded. No money was transferred.')).toBeInTheDocument();
+    expect(within(view).getByText('Marked as paid.')).toBeInTheDocument();
     const call = api.mock.calls.find(([path, options]) => path === '/api/households/maple/settlements'
       && options.method === 'POST');
     expect(JSON.parse(call[1].body)).toEqual({ toUid: 'bob', currency: 'USD', amountCents: 725,
@@ -163,7 +163,7 @@ describe('simulated payment settlement', () => {
     render(<App authClient={fakeAuth(sdkUser())} />);
     const view = await screen.findByRole('region', { name: 'Household balances' });
     await within(view).findByRole('listitem');
-    expect(within(view).queryByRole('button', { name: 'Mark paid (demo)' })).not.toBeInTheDocument();
+    expect(within(view).queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
   });
 
   it('reuses the payment request ID when retrying after a network failure', async () => {
@@ -182,9 +182,9 @@ describe('simulated payment settlement', () => {
     });
     render(<App authClient={fakeAuth(sdkUser())} />);
     const view = await screen.findByRole('region', { name: 'Household balances' });
-    fireEvent.click(await within(view).findByRole('button', { name: 'Mark paid (demo)' }));
-    expect(await within(view).findByText('We could not record the simulated payment. Please try again.')).toBeInTheDocument();
-    fireEvent.click(within(view).getByRole('button', { name: 'Mark paid (demo)' }));
+    fireEvent.click(await within(view).findByRole('button', { name: 'Pay' }));
+    expect(await within(view).findByText('We could not record the payment. Please try again.')).toBeInTheDocument();
+    fireEvent.click(within(view).getByRole('button', { name: 'Pay' }));
     expect(await within(view).findByText('Everyone is settled up.')).toBeInTheDocument();
     const bodies = api.mock.calls.filter(([path]) => path === '/api/households/maple/settlements')
       .map(([, options]) => JSON.parse(options.body));

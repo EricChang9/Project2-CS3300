@@ -63,11 +63,11 @@ export default function HouseholdBalance({ household, refreshToken = 0 }) {
           amountCents: debt.amountCents, requestId: paymentRequest.current.requestId }),
       });
       paymentRequest.current = null;
-      setPaymentNotice('Simulated payment recorded. No money was transferred.');
+      setPaymentNotice('Marked as paid.');
       setPaymentVersion(version => version + 1);
     } catch (failure) {
       setPaymentError(failure.status === 409 ? 'The balance has changed. Refresh balances before trying again.'
-        : 'We could not record the simulated payment. Please try again.');
+        : 'We could not record the payment. Please try again.');
     } finally {
       setPaymentLoading('');
     }
@@ -127,12 +127,10 @@ export default function HouseholdBalance({ household, refreshToken = 0 }) {
                     {debt.debtorId === user.uid && <button type="button" className="secondary"
                       disabled={Boolean(paymentLoading) || loading} onClick={() => recordPayment(debt)}>
                       {paymentLoading === `${household.id}/${debt.debtorId}/${debt.creditorId}/${debt.currency}/${debt.amountCents}`
-                        ? 'Recording…' : 'Mark paid (demo)'}
+                        ? 'Paying…' : 'Pay'}
                     </button>}
                   </li>;
                 })}</ul>}
-              {debts.some(debt => debt.debtorId === user.uid) &&
-                <p className="field-help">Demo only. This records a settlement without transferring money.</p>}
             </section>
           </>}
   </section>;

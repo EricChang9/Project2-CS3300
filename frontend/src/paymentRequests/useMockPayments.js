@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { paymentRequestPath } from './api.js';
 
-const retryMessage = 'We could not confirm the simulated payment. Retry to check the same attempt.';
+const retryMessage = 'We could not confirm the payment. Retry to check the same attempt.';
 
 function paymentError(status) {
   switch (status) {
     case 400:
-      return { phase: 'failed', message: 'We could not submit this simulated payment. Refresh the request and try again.' };
+      return { phase: 'failed', message: 'We could not submit this payment. Refresh the request and try again.' };
     case 403:
       return { phase: 'blocked', message: 'You are not allowed to pay this request.' };
     case 404:
@@ -30,21 +30,22 @@ export default function useMockPayments(householdId, onPaymentChanged) {
     setAttempts(previous => new Map(previous).set(requestId, attempt));
   }
 
-  async function submit(requestId, scenario) {
+  async function submit(requestId) {
     const previous = attempts.get(requestId);
     if (pending.current || ['succeeded', 'blocked'].includes(previous?.phase)) return;
 
-    const attempt = previous?.phase === 'retry' ? previous : { scenario, key: crypto.randomUUID() };
+    const attempt = previous?.phase === 'retry' ? previous : { key: crypto.randomUUID() };
     const controller = new AbortController();
     pending.current = controller;
-    updateAttempt(requestId, { phase: 'pending', scenario: attempt.scenario });
+    updateAttempt(requestId, { phase: 'pending' });
 
     let receipt;
     try {
       receipt = await request(`${paymentRequestPath(householdId, requestId)}/pay`, {
         method: 'POST',
         headers: { 'Idempotency-Key': attempt.key },
-        body: JSON.stringify({ scenario: attempt.scenario }),
+        // The API's mock gateway requires an outcome; the app always pays successfully.
+        body: JSON.stringify({ scenario: 'SUCCEEDED' }),
         signal: controller.signal,
       });
     } catch (failure) {
@@ -59,10 +60,10 @@ export default function useMockPayments(householdId, onPaymentChanged) {
 
     if (controller.signal.aborted) return;
     if (receipt?.status === 'SUCCEEDED') {
-      updateAttempt(requestId, { phase: 'succeeded', message: 'Simulated payment succeeded. No money was transferred.' });
+      updateAttempt(requestId, { phase: 'succeeded', message: 'Marked as paid.' });
       onPaymentChanged();
     } else if (receipt?.status === 'FAILED') {
-      updateAttempt(requestId, { phase: 'failed', message: 'Simulated payment failed. The request is still outstanding.' });
+      updateAttempt(requestId, { phase: 'failed', message: 'Payment failed. The request is still outstanding.' });
     } else {
       updateAttempt(requestId, { ...attempt, phase: 'retry', message: retryMessage });
     }

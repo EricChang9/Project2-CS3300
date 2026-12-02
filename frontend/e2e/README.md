@@ -30,8 +30,7 @@ explicitly opts out so the manual request and optional due date remain covered.
 | --- | --- | --- |
 | Alice pays the equal-split expense | 1,001¢ split between two people gives 501¢ to Alice and 500¢ to Bob | 500¢ |
 | Alice pays the custom-split expense | 240¢ for Alice plus 575¢ for Bob equals 815¢ | 1,075¢ |
-| Bob simulates a failed payment | The 500¢ request stays outstanding | 1,075¢ |
-| Bob simulates success | 1,075¢ minus the requested 500¢ equals 575¢ | 575¢ |
+| Bob pays the request | 1,075¢ minus the requested 500¢ equals 575¢ | 575¢ |
 | Bob retries after the response is lost | The original key returns its receipt and applies zero additional cents | 575¢ |
 
 The extra 575¢ of unrelated debt makes a duplicate 500¢ settlement visible in the final balance. The test checks the due date, expense history and details, request status, and the before and after balances. CI uploads the Playwright report, traces, screenshots, and startup and emulator logs on failure.
