@@ -65,13 +65,13 @@ describe('household balance view', () => {
   });
 
   it('shows a loading state while the backend balance is pending', async () => {
-    let resolveBalances;
+    const pending = Promise.withResolvers();
     mockApi(path => path === '/api/households' ? response([home()])
-      : path === balancePath('maple') ? new Promise(resolve => { resolveBalances = resolve; }) : undefined);
+      : path === balancePath('maple') ? pending.promise : undefined);
     render(<App authClient={fakeAuth(sdkUser())} />);
 
     expect(await screen.findByText('Loading balances…')).toBeInTheDocument();
-    await act(async () => resolveBalances(response(balances())));
+    await act(async () => pending.resolve(response(balances())));
     expect(await within(panel()).findByText('Everyone is settled up.')).toBeInTheDocument();
   });
 
