@@ -63,7 +63,7 @@ export default function HouseholdBalance({ household, refreshToken = 0 }) {
           amountCents: debt.amountCents, requestId: paymentRequest.current.requestId }),
       });
       paymentRequest.current = null;
-      setPaymentNotice('Marked as paid. No money was transferred.');
+      setPaymentNotice('Marked as paid.');
       setPaymentVersion(version => version + 1);
     } catch (failure) {
       setPaymentError(failure.status === 409 ? 'The balance has changed. Refresh balances before trying again.'
@@ -131,8 +131,6 @@ export default function HouseholdBalance({ household, refreshToken = 0 }) {
                     </button>}
                   </li>;
                 })}</ul>}
-              {debts.some(debt => debt.debtorId === user.uid) &&
-                <p className="field-help">Demo only. This records a settlement without transferring money.</p>}
             </section>
           </>}
   </section>;

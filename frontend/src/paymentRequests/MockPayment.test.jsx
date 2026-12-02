@@ -16,7 +16,7 @@ const requestsUrl = '/api/households/maple/payment-requests';
 const requestUrl = `${requestsUrl}/${outstandingRequest.id}`;
 const paymentUrl = `${requestUrl}/pay`;
 const balancesUrl = '/api/households/maple/balances';
-const successMessage = 'Marked as paid. No money was transferred.';
+const successMessage = 'Marked as paid.';
 
 function receipt(status) {
   return response({

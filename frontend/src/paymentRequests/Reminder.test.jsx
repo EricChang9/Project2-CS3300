@@ -89,7 +89,7 @@ describe('manual payment request reminders', () => {
 
   it.each([
     ['SENT', 'Reminder sent.'],
-    ['SIMULATED', 'Reminder simulated.'],
+    ['SIMULATED', 'Reminder recorded.'],
   ])('prevents duplicate clicks and reports %s delivery', async (result, text) => {
     const pending = Promise.withResolvers();
     const { api } = renderReminder({ send: () => pending.promise });

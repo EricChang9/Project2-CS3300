@@ -16,7 +16,7 @@ function receiptState(receipt, requestId) {
   const failurePhase = receipt.retryable === true ? 'retryable' : 'blocked';
   switch (receipt.result) {
     case 'SENT': return { phase: 'sent', message: 'Reminder sent.' };
-    case 'SIMULATED': return { phase: 'sent', message: 'Reminder simulated.' };
+    case 'SIMULATED': return { phase: 'sent', message: 'Reminder recorded.' };
     case 'AUTHORIZATION_REQUIRED':
       return { phase: failurePhase, message: 'Gmail authorization is required to send the reminder.' };
     case 'THROTTLED':

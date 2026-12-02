@@ -60,7 +60,7 @@ export default function useMockPayments(householdId, onPaymentChanged) {
 
     if (controller.signal.aborted) return;
     if (receipt?.status === 'SUCCEEDED') {
-      updateAttempt(requestId, { phase: 'succeeded', message: 'Marked as paid. No money was transferred.' });
+      updateAttempt(requestId, { phase: 'succeeded', message: 'Marked as paid.' });
       onPaymentChanged();
     } else if (receipt?.status === 'FAILED') {
       updateAttempt(requestId, { phase: 'failed', message: 'Payment failed. The request is still outstanding.' });

@@ -149,7 +149,7 @@ describe('paying a balance', () => {
     await within(view).findByRole('button', { name: 'Pay' });
     fireEvent.click(within(view).getByRole('button', { name: 'Pay' }));
     expect(await within(view).findByText('Everyone is settled up.')).toBeInTheDocument();
-    expect(within(view).getByText('Marked as paid. No money was transferred.')).toBeInTheDocument();
+    expect(within(view).getByText('Marked as paid.')).toBeInTheDocument();
     const call = api.mock.calls.find(([path, options]) => path === '/api/households/maple/settlements'
       && options.method === 'POST');
     expect(JSON.parse(call[1].body)).toEqual({ toUid: 'bob', currency: 'USD', amountCents: 725,

@@ -193,7 +193,7 @@ test('housemates share expenses, request payment, and replay a settlement safely
 
       const refreshed = await responseAfterClick(bob, detailPath, 'GET', retry);
       expect(await refreshed.json()).toMatchObject({ id: request.id, dueDate, status: 'PAID', amountCents: 500 });
-      await expect(debtorRequests.getByText('Marked as paid. No money was transferred.')).toBeVisible();
+      await expect(debtorRequests.getByText('Marked as paid.')).toBeVisible();
       await expect(debtorRequests.getByText('Paid', { exact: true })).toBeVisible();
       await expect(debtorRequests.getByRole('button', { name: 'Pay', exact: true })).toHaveCount(0);
       expect(payCalls).toHaveLength(2);
