@@ -68,7 +68,7 @@ input::placeholder { color: #97a397; }
 .account-fields div { display: flex; gap: 12px; }
 .account-fields dt { width: 56px; color: #6c7b70; font-size: 14px; }
 .account-fields dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
-.workspace-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 24px; }
+.workspace-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 44px; align-items: start; margin-top: 24px; }
 .workspace-content { display: grid; gap: 24px; }
 .workspace h2 { font-size: 22px; margin: 0 0 12px; }
 .workspace h3 { font-size: 14px; letter-spacing: 0; margin: 26px 0 14px; }
@@ -78,13 +78,44 @@ input::placeholder { color: #97a397; }
 .inline-form { display: flex; align-items: start; gap: 12px; }
 .inline-form input { min-width: 0; flex: 1; }
 .inline-form button { white-space: nowrap; }
+.household-banner { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-bottom: 28px; }
+.household-banner .eyebrow { margin-bottom: 6px; }
+.workspace .household-banner h2 { font-size: 34px; margin: 0; overflow-wrap: anywhere; }
+.housemates-menu { position: relative; }
+.housemates-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; background: #eef3ec; border-radius: 999px; padding: 5px 14px 5px 5px; font-size: 14px; font-weight: 700; color: #23583f; }
+.housemates-menu > summary::-webkit-details-marker { display: none; }
+.housemates-menu > summary:hover { background: #e3ece0; }
+.housemates-menu > summary:focus-visible { outline: 3px solid #db9d40; outline-offset: 3px; }
+.housemates-menu .count-badge { margin-left: 0; background: #fff; }
+.chevron { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.housemates-menu[open] .chevron { transform: translateY(1px) rotate(225deg); }
+.avatar-stack { display: inline-flex; }
+.avatar-stack .avatar { width: 28px; height: 28px; font-size: 12px; border: 2px solid #eef3ec; }
+.avatar-stack .avatar + .avatar { margin-left: -9px; }
+.housemates-menu .member-list { position: absolute; right: 0; top: calc(100% + 10px); z-index: 10; width: 320px; max-height: 360px; overflow-y: auto; background: #fff; color: #193a35; border: 1px solid #e1e8df; border-radius: 14px; padding: 6px 16px; box-shadow: 0 18px 45px #183c3026; }
 .member-list { list-style: none; margin: 0; padding: 0; }
-.member-list li { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid #edf0e9; }
+.member-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.member-list li + li { border-top: 1px solid #edf0e9; }
 .avatar { background: #e8efe2; border-radius: 50%; height: 38px; width: 38px; flex-shrink: 0; display: grid; place-items: center; color: #497545; font-size: 14px; font-weight: 700; }
 .member-id { display: block; color: #7c897b; font-size: 11px; overflow-wrap: anywhere; }
 .self-label { display: block; color: #7c897b; font-size: 11px; }
 .member-list li > div { min-width: 0; }
 .tag { margin-left: auto; background: #f2f5eb; border-radius: 6px; padding: 4px 8px; font-size: 10px; white-space: nowrap; color: #61764c; }
+/* Inside the workspace, sections are separated by rules and spacing rather than boxed cards. */
+.workspace .card { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.workspace-content { gap: 0; }
+.workspace .workspace-content > * + * { border-top: 1px solid #e2e9e2; padding-top: 36px; margin-top: 36px; }
+.workspace .settings-panel > * + * { border-top: 1px solid #e2e9e2; padding-top: 32px; }
+.household-sidebar.card { border-right: 1px solid #e2e9e2; padding: 4px 28px 0 0; }
+.household-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: start; }
+.household-actions > .card { padding: 0 28px; }
+.household-actions > .card:first-child { padding-left: 0; }
+.household-actions > .card:last-child { padding-right: 0; }
+.household-actions > .card + .card { border-left: 1px solid #e2e9e2; }
+.workspace .household-actions h2 { font-size: 18px; }
+.household-actions .muted { font-size: 13px; }
+.household-actions label { margin-top: 16px; }
+.household-actions .inline-form { flex-direction: column; align-items: stretch; }
 .count-badge { margin-left: 6px; border-radius: 20px; background: #eaf1e3; padding: 2px 8px; font-size: 11px; }
 .spaced-button { margin-top: 18px; }
 .invitation-result { background: #f6f9f2; border: 1px solid #e2ead9; padding: 0 18px 18px; border-radius: 10px; }
@@ -168,8 +199,9 @@ input::placeholder { color: #97a397; }
 .directed-debts li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 13px 0; border-top: 1px solid #edf0e9; }
 .directed-debts li > strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .balance-settled { margin: 0; }
-@media (max-width: 900px) { .workspace-grid { grid-template-columns: 1fr; } .sidebar-note { display: none; } }
-@media (max-width: 600px) { .workspace-heading { align-items: start; flex-direction: column; } .inline-form { flex-direction: column; } .inline-form button { width: 100%; } .member-list li { flex-wrap: wrap; } .tag { margin-left: 50px; } .participant-row { align-items: flex-start; flex-direction: column; gap: 6px; } .custom-share { width: 100%; padding-left: 24px; } }
+@media (max-width: 900px) { .workspace-grid { grid-template-columns: 1fr; } .sidebar-note { display: none; } .household-sidebar.card { border-right: 0; border-bottom: 1px solid #e2e9e2; padding: 0 0 28px; } }
+@media (max-width: 760px) { .household-actions > .card { padding: 0; } .household-actions > .card + .card { border-left: 0; border-top: 1px solid #e2e9e2; padding-top: 28px; margin-top: 28px; } }
+@media (max-width: 600px) { .workspace-heading { align-items: start; flex-direction: column; } .inline-form { flex-direction: column; } .inline-form button { width: 100%; } .housemates-menu { width: 100%; } .housemates-menu .member-list { width: 100%; } .member-list li { flex-wrap: wrap; } .tag { margin-left: 50px; } .participant-row { align-items: flex-start; flex-direction: column; gap: 6px; } .custom-share { width: 100%; padding-left: 24px; } }
 @media (max-width: 600px) { .expense-history-heading { align-items: flex-start; flex-direction: column; } .expense-summary-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; } .expense-detail-fields { gap: 12px; } }
 @media (max-width: 600px) { .monthly-spending-heading { align-items: flex-start; flex-direction: column; } .monthly-spending-actions input { width: 100%; } }
 @media (max-width: 600px) { .balance-heading { align-items: flex-start; flex-direction: column; } .directed-debts li { align-items: flex-start; flex-direction: column; gap: 5px; } }

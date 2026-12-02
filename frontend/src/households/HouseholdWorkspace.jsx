@@ -12,6 +12,7 @@ import usePaymentRequests from '../paymentRequests/usePaymentRequests.js';
 import GmailConnection from '../gmail/GmailConnection.jsx';
 import useGmailConnection from '../gmail/useGmailConnection.js';
 import AccountSettings from '../settings/AccountSettings.jsx';
+import HousematesMenu from './HousematesMenu.jsx';
 
 function CreateHousehold() {
   const { create } = useHouseholds();
@@ -80,20 +81,10 @@ export default function HouseholdWorkspace({ tab = 'household' }) {
           <p className="field-help">You belong to {households.length} {households.length === 1 ? 'household' : 'households'}.</p></>}
       <div className="sidebar-note"><span aria-hidden="true">⌂</span><p>Shared life works better when everyone is on the same page.</p></div>
     </aside><div className="workspace-content">
-      {selectedHousehold && <section className="card member-card" key={`members-${selectedHousehold.id}`} aria-labelledby="current-home-title">
-          <p className="eyebrow">CURRENT HOUSEHOLD</p><h2 id="current-home-title">{selectedHousehold.name}</h2>
-          <h3>Housemates <span className="count-badge">{selectedHousehold.members.length}</span></h3>
-          <ul className="member-list">{selectedHousehold.members.map(member => {
-            const self = member.uid === user.uid;
-            const username = member.username || member.displayName || member.email?.split('@')[0]
-              || (self ? user.displayName || user.email?.split('@')[0] : null) || member.uid;
-            return <li key={member.uid}>
-              <span className="avatar" aria-hidden="true">{username.charAt(0).toUpperCase()}</span>
-              <div><strong>{username}</strong>{self && <span className="self-label">You</span>}</div>
-              {member.uid === selectedHousehold.createdBy && <span className="tag">Created this home</span>}
-            </li>;
-          })}</ul>
-        </section>}
+      {selectedHousehold && <section className="household-banner" key={`members-${selectedHousehold.id}`} aria-labelledby="current-home-title">
+        <div><p className="eyebrow">CURRENT HOUSEHOLD</p><h2 id="current-home-title">{selectedHousehold.name}</h2></div>
+        <HousematesMenu household={selectedHousehold} user={user} />
+      </section>}
       {selectedHousehold && <HouseholdBalance key={`balances-${selectedHousehold.id}`} household={selectedHousehold}
         refreshToken={expenseRefresh + paymentRefresh} />}
       {selectedHousehold && <ExpenseEntryForm key={`expense-entry-${selectedHousehold.id}`} household={selectedHousehold}
@@ -105,9 +96,11 @@ export default function HouseholdWorkspace({ tab = 'household' }) {
       {selectedHousehold && <PaymentRequests key={`requests-${selectedHousehold.id}`} household={selectedHousehold}
         items={paymentRequests.items} loading={paymentRequests.loading} error={paymentRequests.error} onRefresh={paymentRequests.refresh}
         onPaymentChanged={refreshBalances} gmail={gmail} />}
-      {selectedHousehold && <InvitationShare key={`invitation-${selectedHousehold.id}`} household={selectedHousehold} />}
-      <JoinHousehold />
-      <CreateHousehold />
+      <div className="household-actions">
+        {selectedHousehold && <InvitationShare key={`invitation-${selectedHousehold.id}`} household={selectedHousehold} />}
+        <JoinHousehold />
+        <CreateHousehold />
+      </div>
     </div></div>
     </div>
   </div>;

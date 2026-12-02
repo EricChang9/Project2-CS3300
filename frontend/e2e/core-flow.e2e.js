@@ -63,6 +63,15 @@ async function openExpense(page, expense, splitLabel, aliceShare, bobShare) {
   return history;
 }
 
+/** Housemates sit in a dropdown next to the household name; open it, check the name, and close it again. */
+async function expectHousemate(page, name) {
+  const banner = page.getByRole('region', { name: HOUSEHOLD });
+  await banner.locator('summary', { hasText: 'Housemates' }).click();
+  await expect(banner.getByRole('listitem').getByText(name, { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(banner.getByRole('list')).toBeHidden();
+}
+
 async function checkBalance(page, householdPath, expectedCents, viewText) {
   const balances = page.getByRole('region', { name: 'Household balances' });
   const response = await responseAfterClick(page, `${householdPath}/balances`, 'GET',
@@ -100,9 +109,9 @@ test('housemates share expenses, request payment, and replay a simulated settlem
       await bob.getByLabel('Your invitation code').fill(await invite.inputValue());
       await bob.getByRole('button', { name: 'Join household', exact: true }).click();
       await expect(bob.getByText(`You joined ${HOUSEHOLD}. Welcome home!`)).toBeVisible();
-      await expect(bob.getByRole('region', { name: HOUSEHOLD }).getByText(ALICE.name, { exact: true })).toBeVisible();
+      await expectHousemate(bob, ALICE.name);
       await alice.getByRole('button', { name: 'Refresh households' }).click();
-      await expect(alice.getByRole('region', { name: HOUSEHOLD }).getByText(BOB.name, { exact: true })).toBeVisible();
+      await expectHousemate(alice, BOB.name);
     });
 
     const householdPath = `/api/households/${encodeURIComponent(householdId)}`;
