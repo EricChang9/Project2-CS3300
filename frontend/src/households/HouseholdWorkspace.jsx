@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { useHouseholds } from './HouseholdProvider.jsx';
 import InvitationShare from '../invitations/InvitationShare.jsx';
 import JoinHousehold from '../invitations/JoinHousehold.jsx';
-import ExpenseEntryForm from '../expenses/ExpenseEntryForm.jsx';
+import AddExpenseScreen from '../expenses/AddExpenseScreen.jsx';
 import ExpenseHistory from '../expenses/ExpenseHistory.jsx';
 import MonthlySpending from '../expenses/MonthlySpending.jsx';
 import HouseholdBalance from '../expenses/HouseholdBalance.jsx';
@@ -13,6 +13,7 @@ import GmailConnection from '../gmail/GmailConnection.jsx';
 import useGmailConnection from '../gmail/useGmailConnection.js';
 import AccountSettings from '../settings/AccountSettings.jsx';
 import HousematesMenu from './HousematesMenu.jsx';
+import useAddExpenseScreen from './useAddExpenseScreen.js';
 
 function CreateHousehold() {
   const { create } = useHouseholds();
@@ -59,10 +60,20 @@ export default function HouseholdWorkspace({ tab = 'household' }) {
   const paymentRequests = usePaymentRequests(selectedHousehold?.id);
   // Gmail state lives here, outside both tabs, because payment reminders on the Household tab also use it.
   const gmail = useGmailConnection();
+  const [addExpenseOpen, openAddExpense, closeAddExpense] = useAddExpenseScreen();
+  const addingExpense = addExpenseOpen && tab === 'household' && !!selectedHousehold;
+  const onExpenseSaved = useCallback(() => setExpenseRefresh(version => version + 1), []);
+  // Coming back from the Add expense screen, return focus to the button that opened it.
+  const addExpenseButton = useRef(null);
+  const wasAdding = useRef(addingExpense);
+  useEffect(() => {
+    if (wasAdding.current && !addingExpense) addExpenseButton.current?.focus();
+    wasAdding.current = addingExpense;
+  }, [addingExpense]);
   return <div className="workspace">
     <div className="workspace-heading"><div><p className="eyebrow">YOUR SHARED SPACE</p>
       <h1>Welcome, {user.displayName || user.email || 'housemate'}.</h1><p className="muted">A little less admin. A little more feeling at home.</p></div>
-      {tab === 'household' && <button className="secondary" onClick={() => refresh()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh households'}</button>}
+      {tab === 'household' && !addingExpense && <button className="secondary" onClick={() => refresh()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh households'}</button>}
     </div>
     <div role="tabpanel" id="workspace-panel-settings" aria-labelledby="workspace-tab-settings" hidden={tab !== 'settings'}
       className="settings-panel">
@@ -72,7 +83,10 @@ export default function HouseholdWorkspace({ tab = 'household' }) {
     {/* Both panels stay mounted so switching tabs keeps drafts and loaded data. */}
     <div role="tabpanel" id="workspace-panel-household" aria-labelledby="workspace-tab-household" hidden={tab !== 'household'}>
     {error && <div className="error" role="alert">{error} <button className="text-button" onClick={() => refresh()} disabled={loading}>Try again</button></div>}
-    <div className="workspace-grid"><aside className="card household-sidebar" aria-label="Your households">
+    {addingExpense && <AddExpenseScreen key={`add-expense-${selectedHousehold.id}`} household={selectedHousehold}
+      onBack={closeAddExpense} onSaved={onExpenseSaved} onRequestsChanged={paymentRequests.refresh} />}
+    {/* Hidden, not unmounted, while adding an expense so history and balances keep their state. */}
+    <div className="workspace-grid" hidden={addingExpense}><aside className="card household-sidebar" aria-label="Your households">
       <p className="eyebrow">HOME BASE</p><h2>Your households</h2>
       {loading && households.length === 0 ? <p role="status">Loading your households…</p>
         : households.length === 0 ? <p className="muted">No households yet. Create your first shared space to get started.</p>
@@ -83,13 +97,15 @@ export default function HouseholdWorkspace({ tab = 'household' }) {
     </aside><div className="workspace-content">
       {selectedHousehold && <section className="household-banner" key={`members-${selectedHousehold.id}`} aria-labelledby="current-home-title">
         <div><p className="eyebrow">CURRENT HOUSEHOLD</p><h2 id="current-home-title">{selectedHousehold.name}</h2></div>
-        <HousematesMenu household={selectedHousehold} user={user} />
+        <div className="household-banner-actions">
+          <HousematesMenu household={selectedHousehold} user={user} />
+          <button ref={addExpenseButton} type="button" className="primary" onClick={openAddExpense}>
+            <span aria-hidden="true">+</span> Add expense
+          </button>
+        </div>
       </section>}
       {selectedHousehold && <HouseholdBalance key={`balances-${selectedHousehold.id}`} household={selectedHousehold}
         refreshToken={expenseRefresh + paymentRefresh} />}
-      {selectedHousehold && <ExpenseEntryForm key={`expense-entry-${selectedHousehold.id}`} household={selectedHousehold}
-        onRequestsChanged={paymentRequests.refresh}
-        onSaved={() => setExpenseRefresh(version => version + 1)} />}
       {selectedHousehold && <ExpenseHistory key={`expense-history-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh}
         paymentRequests={paymentRequests.items} paymentRequestsLoading={paymentRequests.loading} onRequestCreated={paymentRequests.refresh} />}
       {selectedHousehold && <MonthlySpending key={`monthly-spending-${selectedHousehold.id}`} household={selectedHousehold} refreshToken={expenseRefresh} />}

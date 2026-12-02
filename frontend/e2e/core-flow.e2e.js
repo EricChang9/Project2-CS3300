@@ -27,6 +27,8 @@ async function responseAfterClick(page, path, method, button, status = 200) {
 }
 
 async function saveExpense(page, householdPath, expense, autoRequests = true) {
+  // Expenses are recorded on their own screen, opened from the household page.
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click();
   const form = page.getByRole('region', { name: 'Add an expense' });
   await form.getByLabel('Description').fill(expense.description);
   await form.getByLabel('Amount (USD)').fill(expense.amount);
@@ -49,6 +51,8 @@ async function saveExpense(page, householdPath, expense, autoRequests = true) {
   await expect(form.getByRole('status', { name: 'Expense saved' })).toContainText(`${expense.description} saved.`);
   await expect(form.getByRole('button', { name: 'Save expense' })).toBeEnabled();
   if (autoRequests) await expect(form.getByText('1 payment request ready.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: `Back to ${HOUSEHOLD}` }).click();
+  await expect(form).toBeHidden();
   return response.json();
 }
 
