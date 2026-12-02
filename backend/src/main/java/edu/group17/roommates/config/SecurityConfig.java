@@ -1,5 +1,7 @@
 package edu.group17.roommates.config;
 
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -20,6 +22,9 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
                 .authorizeHttpRequests(authorize -> authorize
+                // Let Spring's error forward through, so a 400/404/410 from an allowed request keeps its
+                // status instead of becoming 403. server.error.include-message=never keeps the body generic.
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/", "/index.html", "/assets/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/gmail/callback").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/me").authenticated()
