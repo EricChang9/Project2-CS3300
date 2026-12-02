@@ -62,6 +62,8 @@ describe('household workspace', () => {
     mockApi(path => path === '/api/households' ? response([household]) : undefined);
     render(<App authClient={fakeAuth(sdkUser())} />);
     const banner = await screen.findByRole('region', { name: 'Maple' });
+    // Let the effect that attaches the document listeners run before sending events.
+    await act(async () => {});
     const toggle = within(banner).getByText('Housemates').closest('summary');
     const menu = toggle.closest('details');
     expect(within(toggle).getByText('2')).toHaveClass('count-badge');
