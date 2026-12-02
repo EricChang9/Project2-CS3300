@@ -56,6 +56,30 @@ describe('household workspace', () => {
     expect(screen.queryByText('opaque-firebase-id', { exact: true })).not.toBeInTheDocument();
   });
 
+  it('lists housemates in an inline dropdown that closes on Escape or an outside click', async () => {
+    const household = home('named', 'Maple');
+    household.members = [{ uid: 'alice', username: 'alice123' }, { uid: 'bob', username: 'Joseph' }];
+    mockApi(path => path === '/api/households' ? response([household]) : undefined);
+    render(<App authClient={fakeAuth(sdkUser())} />);
+    const banner = await screen.findByRole('region', { name: 'Maple' });
+    const toggle = within(banner).getByText('Housemates').closest('summary');
+    const menu = toggle.closest('details');
+    expect(within(toggle).getByText('2')).toHaveClass('count-badge');
+    expect(menu.open).toBe(false);
+
+    fireEvent.click(toggle);
+    expect(menu.open).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(menu.open).toBe(false);
+    expect(toggle).toHaveFocus();
+
+    fireEvent.click(toggle);
+    fireEvent.pointerDown(within(banner).getByText('Joseph'));
+    expect(menu.open).toBe(true);
+    fireEvent.pointerDown(document.body);
+    expect(menu.open).toBe(false);
+  });
+
   it('does not override a newer selection when a refresh finishes', async () => {
     let finish; let calls = 0;
     mockApi(path => {
