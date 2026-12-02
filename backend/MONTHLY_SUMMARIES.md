@@ -28,6 +28,6 @@ Example response:
 }
 ```
 
-The query reads only `households/{householdId}/expenses` with a range filter on `expenseDate`. Firestore's default single-field index on `expenseDate` supports this query, so no new composite index is required. The existing `firestore.indexes.json` remains unchanged. The caller's persisted share documents are read from each matching expense's `shares` subcollection.
+The query reads only `households/{householdId}/expenses` with a range filter on `expenseDate`. Firestore's default single-field index on `expenseDate` supports this query, so no new composite index is required. The caller's persisted share documents are read from each matching expense's `shares` subcollection.
 
 Run `./mvnw -Dtest=ExpenseServiceTest,ExpenseControllerTest test` for unit/API tests. For Firestore integration coverage, start the emulator at `127.0.0.1:8081`, set `FIRESTORE_EMULATOR_HOST=127.0.0.1:8081`, and run `./mvnw -Dtest=ExpenseIntegrationTest test` from `backend`.
