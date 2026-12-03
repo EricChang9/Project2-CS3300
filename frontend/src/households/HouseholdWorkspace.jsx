@@ -51,7 +51,7 @@ function CreateHousehold() {
 }
 
 /** `tab` comes from the app shell, which shows the tab buttons in the page header. */
-export default function HouseholdWorkspace({ tab = 'household' }) {
+export default function HouseholdWorkspace({ tab = 'household', darkMode = false, onDarkModeChange }) {
   const { user } = useAuth();
   const { households, selectedHousehold, selectedId, select, loading, error, refresh } = useHouseholds();
   const [expenseRefresh, setExpenseRefresh] = useState(0);
@@ -78,6 +78,14 @@ export default function HouseholdWorkspace({ tab = 'household' }) {
     <div role="tabpanel" id="workspace-panel-settings" aria-labelledby="workspace-tab-settings" hidden={tab !== 'settings'}
       className="settings-panel">
       <AccountSettings />
+      <section className="card" aria-labelledby="appearance-title">
+        <h2 id="appearance-title">Appearance</h2>
+        <label className="appearance-toggle">
+          <input type="checkbox" role="switch" checked={darkMode}
+            onChange={event => onDarkModeChange(event.target.checked)} />
+          Dark mode
+        </label>
+      </section>
       <GmailConnection connection={gmail} />
     </div>
     {/* Both panels stay mounted so switching tabs keeps drafts and loaded data. */}

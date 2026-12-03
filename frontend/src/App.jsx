@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './auth/AuthProvider.jsx';
 import AccountForm from './auth/AccountForm.jsx';
 import { HouseholdProvider } from './households/HouseholdProvider.jsx';
@@ -7,6 +7,15 @@ import WorkspaceTabs from './settings/WorkspaceTabs.jsx';
 import useWorkspaceTab from './settings/useWorkspaceTab.js';
 
 const HEALTH_RETRY_DELAYS = [5_000, 10_000, 15_000, 60_000];
+const THEME_STORAGE_KEY = 'fair-share-theme';
+
+function readDarkMode() {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
+  } catch {
+    return false;
+  }
+}
 
 function BackendStatus({ userId }) {
   const [connectionFailed, setConnectionFailed] = useState(false);
@@ -59,6 +68,23 @@ function BackendStatus({ userId }) {
 function AppContent() {
   const { phase, user, logout, message, retryVerification } = useAuth();
   const [tab, selectTab] = useWorkspaceTab();
+  const [darkMode, setDarkMode] = useState(readDarkMode);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = darkMode ? 'dark' : 'light';
+    return () => { delete root.dataset.theme; };
+  }, [darkMode]);
+
+  function changeDarkMode(enabled) {
+    setDarkMode(enabled);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, enabled ? 'dark' : 'light');
+    } catch {
+      // The setting can still change for this page when browser storage is unavailable.
+    }
+  }
+
   return <div className="app-shell">
     <header className="site-header">
       <a className="brand" href="/" aria-label="Fair Share home"><span className="brand-mark" aria-hidden="true">f.</span>fair share<span className="brand-period">.</span></a>
@@ -67,7 +93,9 @@ function AppContent() {
     <main>
       {phase === 'loading' ? <section className="card centered"><h1>Getting things ready.</h1><p role="status">Checking your account…</p></section>
       : phase === 'error' ? <section className="card centered"><h1>Let’s reconnect.</h1><p role="alert">{message}</p><button className="primary" onClick={retryVerification}>Try again</button><button className="text-button" onClick={logout}>Return to sign in</button></section>
-      : user ? <HouseholdProvider key={user.uid}><HouseholdWorkspace tab={tab} /></HouseholdProvider>
+      : user ? <HouseholdProvider key={user.uid}>
+        <HouseholdWorkspace tab={tab} darkMode={darkMode} onDarkModeChange={changeDarkMode} />
+      </HouseholdProvider>
       : <div className="auth-layout"><section className="welcome-copy">
           <p className="eyebrow">A LITTLE MORE HARMONY AT HOME</p><h1>Roommate Expenses</h1>
           <p className="hero-line">One home.<br />A fair share.</p>

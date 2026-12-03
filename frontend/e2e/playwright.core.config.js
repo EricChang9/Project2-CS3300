@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import smoke from './playwright.config.js';
+import smoke, { maven } from './playwright.config.js';
 
 if (!/^(127\.0\.0\.1|localhost):[0-9]+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) {
   throw new Error('The core flow requires a loopback Firestore emulator. Use the command in frontend/e2e/README.md.');
@@ -7,7 +7,6 @@ if (!/^(127\.0\.0\.1|localhost):[0-9]+$/.test(process.env.FIRESTORE_EMULATOR_HOS
 
 const backend = 'http://127.0.0.1:18080';
 const frontend = 'http://127.0.0.1:15173';
-const maven = process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw';
 
 export default defineConfig({
   ...smoke,

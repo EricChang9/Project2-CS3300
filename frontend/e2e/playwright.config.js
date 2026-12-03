@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
+const mavenWrapper = process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw';
+export const maven = process.env.PLAYWRIGHT_USE_SYSTEM_MAVEN === 'true' ? 'mvn' : mavenWrapper;
+
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.js',
@@ -12,9 +15,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: process.platform === 'win32'
-        ? '.\\mvnw.cmd --batch-mode --no-transfer-progress spring-boot:run'
-        : './mvnw --batch-mode --no-transfer-progress spring-boot:run',
+      command: `${maven} --batch-mode --no-transfer-progress spring-boot:run`,
       cwd: '../../backend',
       url: 'http://127.0.0.1:8080/api/health',
       env: { FIRESTORE_ENABLED: 'false' },

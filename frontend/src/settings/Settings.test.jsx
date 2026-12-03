@@ -52,6 +52,38 @@ describe('workspace settings tab', () => {
     expect(screen.queryByRole('region', { name: 'Account' })).not.toBeInTheDocument();
   });
 
+  it('defaults to light and restores the theme saved in this browser', async () => {
+    const storageKey = 'fair-share-theme';
+    window.localStorage.removeItem(storageKey);
+    window.history.replaceState(null, '', '/#settings');
+    mockApi();
+
+    try {
+      const { unmount } = render(<App authClient={fakeAuth(sdkUser())} />);
+      const toggle = await screen.findByRole('switch', { name: 'Dark mode' });
+      expect(toggle).not.toBeChecked();
+      expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+
+      fireEvent.click(toggle);
+      expect(toggle).toBeChecked();
+      expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+      expect(window.localStorage.getItem(storageKey)).toBe('dark');
+
+      unmount();
+      render(<App authClient={fakeAuth(sdkUser())} />);
+      const restoredToggle = await screen.findByRole('switch', { name: 'Dark mode' });
+      expect(restoredToggle).toBeChecked();
+      expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+
+      fireEvent.click(restoredToggle);
+      expect(restoredToggle).not.toBeChecked();
+      expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+      expect(window.localStorage.getItem(storageKey)).toBe('light');
+    } finally {
+      window.localStorage.removeItem(storageKey);
+    }
+  });
+
   it('lands on Settings after returning from Gmail consent', async () => {
     window.history.replaceState(null, '', '/?gmail=denied');
     renderWorkspace();
