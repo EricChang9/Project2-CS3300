@@ -281,7 +281,7 @@ firebase.json            Local Firestore emulator configuration
 firestore.rules          Deny direct client database access
 ```
 
-## Minimal marketable features
+## Minimal marketable features (All Complete)
 
 1. **Accounts and households:** account creation/sign-in, household creation,
    invitation links or codes, and access restricted to household members.
