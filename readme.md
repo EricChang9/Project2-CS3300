@@ -112,7 +112,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**. The page should display **Backend connected**.
+Open **http://127.0.0.1:5173**. The header shows **We’re having trouble connecting.** if the connection check fails.
 Vite proxies `/api` to **http://127.0.0.1:8080**, avoiding cross-origin setup.
 You can also verify the backend directly:
 

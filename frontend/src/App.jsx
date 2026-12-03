@@ -6,18 +6,54 @@ import HouseholdWorkspace from './households/HouseholdWorkspace.jsx';
 import WorkspaceTabs from './settings/WorkspaceTabs.jsx';
 import useWorkspaceTab from './settings/useWorkspaceTab.js';
 
-function BackendStatus() {
-  const [status, setStatus] = useState('Checking backend…');
+const HEALTH_RETRY_DELAYS = [5_000, 10_000, 15_000, 60_000];
+
+function BackendStatus({ userId }) {
+  const [connectionFailed, setConnectionFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/health', { signal: controller.signal }).then(async response => {
-      if (!response.ok) throw new Error();
-      const health = await response.json();
-      setStatus(health.status === 'UP' ? 'Backend connected' : 'Backend unavailable');
-    }).catch(error => { if (error.name !== 'AbortError') setStatus('Backend unavailable. Start the Spring Boot server.'); });
-    return () => controller.abort();
-  }, []);
-  return <span className="connection" role="status"><span className="status-dot" aria-hidden="true" />{status}</span>;
+    let retryTimer;
+    let retryIndex = 0;
+
+    function retryAfterInteraction() {
+      window.removeEventListener('click', retryAfterInteraction);
+      window.removeEventListener('keydown', retryAfterInteraction);
+      retryIndex = 0;
+      checkHealth();
+    }
+
+    async function checkHealth() {
+      let healthy;
+      try {
+        const response = await fetch('/api/health', { signal: controller.signal });
+        healthy = response.ok && (await response.json()).status === 'UP';
+      } catch {
+        healthy = false;
+      }
+      if (controller.signal.aborted) return;
+      setConnectionFailed(!healthy);
+      if (healthy) return;
+
+      if (retryIndex < HEALTH_RETRY_DELAYS.length) {
+        retryTimer = setTimeout(checkHealth, HEALTH_RETRY_DELAYS[retryIndex]);
+        retryIndex += 1;
+      } else {
+        const options = { signal: controller.signal };
+        window.addEventListener('click', retryAfterInteraction, options);
+        window.addEventListener('keydown', retryAfterInteraction, options);
+      }
+    }
+
+    checkHealth();
+    return () => {
+      controller.abort();
+      clearTimeout(retryTimer);
+    };
+  }, [userId]);
+  if (!connectionFailed) return null;
+  return <span className="connection" role="alert">
+    <span className="status-dot" aria-hidden="true" />We’re having trouble connecting.
+  </span>;
 }
 
 function AppContent() {
@@ -26,7 +62,7 @@ function AppContent() {
   return <div className="app-shell">
     <header className="site-header">
       <a className="brand" href="/" aria-label="Fair Share home"><span className="brand-mark" aria-hidden="true">f.</span>fair share<span className="brand-period">.</span></a>
-      <div className="header-actions">{user && <WorkspaceTabs tab={tab} onSelect={selectTab} />}<BackendStatus /></div>
+      <div className="header-actions">{user && <WorkspaceTabs tab={tab} onSelect={selectTab} />}<BackendStatus userId={user?.uid} /></div>
     </header>
     <main>
       {phase === 'loading' ? <section className="card centered"><h1>Getting things ready.</h1><p role="status">Checking your account…</p></section>
