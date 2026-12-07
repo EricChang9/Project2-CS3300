@@ -21,17 +21,16 @@ title: Fair Share | Project 2 Technical Report
 9. [Challenges and innovations](#9-challenges-and-innovations)
 10. [Project outcomes and evaluation](#10-project-outcomes-and-evaluation)
 11. [Future directions](#11-future-directions)
-12. [Team contributions and professional presentation](#12-team-contributions-and-professional-presentation)
 
 [Extra credit](#extra-credit)
+
+12. [Team contributions and professional presentation](#12-team-contributions-and-professional-presentation)
 
 ## 1. Introduction and background
 
 Fair Share helps roommates keep a shared record of household expenses, who paid, and how much each person owes. It is designed for people who split costs repeatedly, such as students sharing rent, groceries, and utilities. A housemate can enter an expense once, choose who participated, and use the same record to see balances, request repayment, or discuss a charge. Fair Share records simulated payments. Roommates transfer money separately.
 
-We prioritized four minimum marketable features (MMFs) that connect account setup to a recorded settlement. Expense and payment-request discussions and monthly spending summaries extended that workflow. We tracked individual features, dependencies, and acceptance criteria in GitHub Issues, implemented them on short-lived branches, and merged through pull requests into `main`. We built accounts and households first, followed by expense entry and balances, then settlement, reporting, and deployment. CI ran on pushes and pull requests. Reviewers approved the expense-splitting and core browser PRs. [Issue backlog][issues] · [Split PR and approval][pr4review] · [Core browser PR and approval][pr80review]
-
-<!-- Before submission, add the team-confirmed sprint dates and meeting cadence if formal sprints or recurring meetings were used. -->
+We prioritized four minimum marketable features (MMFs) that connect account setup to a recorded settlement. Expense and payment-request discussions and monthly spending summaries extended that workflow. We worked issue by issue, without formal sprints or scheduled team meetings. We tracked features, dependencies, and acceptance criteria in GitHub Issues, implemented them on short-lived branches, and merged through pull requests into `main`. We built accounts and households first, followed by expense entry and balances, then settlement, reporting, and deployment. CI ran on pushes and pull requests. Reviewers approved the expense-splitting and core browser PRs. [Issue backlog][issues] · [Split PR and approval][pr4review] · [Core browser PR and approval][pr80review]
 
 ### Related work
 
@@ -123,6 +122,20 @@ Cloud Firestore stores household membership, expenses and participant shares, re
 
 Equal and custom splits need different input types and validation. Both return a participant-to-cent map. Equal splitting assigns the quotient to everyone and distributes leftover cents in participant order. Custom splitting checks keys and amounts, uses `Math.addExact` to detect overflow, and verifies the final total. The service handles request-specific validation and strategy selection. The algorithms can be tested independently and the returned maps are immutable. A new split type still requires changes to selection and API input handling. [Strategy interface][split-interface] · [Equal strategy][split-equal] · [Custom strategy][split-custom] · [Service selection][expense-service]
 
+```java
+Map<String, Long> shares;
+if (request.splitType() == SplitType.EQUAL) {
+    if (request.customAllocations() != null) throw new IllegalArgumentException("Equal split cannot include custom allocations");
+    shares = equalSplit.split(request.amountCents(), participantIds);
+} else {
+    if (request.customAllocations() == null
+            || !request.customAllocations().keySet().equals(new HashSet<>(participantIds))) {
+        throw new IllegalArgumentException("Custom allocations must match the participants");
+    }
+    shares = customSplit.split(request.amountCents(), request.customAllocations());
+}
+```
+
 ### Observer — payment notifications
 
 ![Observer class diagram linking PaymentNotifications, PaymentNotificationObserver, ReminderEmailObserver, and collaborators](assets/observer.svg)
@@ -130,6 +143,17 @@ Equal and custom splits need different input types and validation. Both return a
 *Figure 5. PaymentNotifications dispatches to registered observers. ReminderEmailObserver handles reminder events and records delivery outcomes.*
 
 Request and settlement logic publish notifications without knowing which listeners consume them. The dispatcher isolates a runtime exception from one listener so later listeners can still run. The reminder listener claims the attempt before sending and records its outcome. The pattern makes additional listeners straightforward, but dispatch is synchronous and in-process. A listener failure or process interruption can still leave delivery uncertain. [Dispatcher][dispatcher] · [Observer contract][observer] · [Reminder observer][reminder-observer]
+
+```java
+for (var observer : observers) {
+    try {
+        observer.onPaymentNotification(event);
+    } catch (RuntimeException failure) {
+        LOGGER.warn("Payment notification {} failed in {} ({})", event.eventId(),
+                observer.getClass().getName(), failure.getClass().getSimpleName());
+    }
+}
+```
 
 ### Adapter — Gmail email
 
@@ -139,16 +163,31 @@ Request and settlement logic publish notifications without knowing which listene
 
 The reminder flow uses `EmailProvider.send`. The Gmail implementation builds the MIME payload, fetches a sender token, and maps Gmail outcomes to the app’s delivery statuses. An explicit HTTP 401 can trigger token refresh and a retry. The fake provider supports tests without accounts or outgoing mail. This keeps OAuth and Gmail details outside payment logic while adding a provider contract whose error mappings and token behavior must be maintained. [Provider interface][provider] · [Gmail adapter][gmail-adapter] · [Fake provider][fake-provider]
 
+```java
+String accessToken = tokens.accessToken(message.senderUid());
+var initial = sendOnce(accessToken, body);
+if (initial.isPresent()) return initial.get();
+
+// An explicit 401 confirms Gmail refused the send, so this retry cannot duplicate it.
+String refreshed = tokens.refreshAccessToken(message.senderUid(), accessToken);
+return sendOnce(refreshed, body).orElse(AUTHORIZATION_REQUIRED);
+```
+
 ## 6. AI-assisted implementation and agentic workflow
 
-We used a coding agent to implement equal and custom expense splitting in Java. We asked it to keep totals exact in cents, distribute remainder cents in participant order, reject invalid inputs, and write and run JUnit tests. We kept unrelated changes and commits outside the task. [Task brief][issue3] · [Agentic AI Workflow Report](assets/agentic-workflow-report.pdf)
+### Expense-splitting strategies
 
-| Task | Output | Review and results |
-| --- | --- | --- |
-| Expense splitting with a coding agent. | The agent wrote a Strategy interface, two implementations, and 13 initial JUnit cases. The production classes compiled, but Maven dependency downloads blocked the test run. | Review flagged overflow-safe test summation, a case with multiple remainder cents, and custom-output immutability. The tagged source now uses checked test summation and includes both missing cases. Joseph Huang approved the implementation PR. A fresh run of the tagged suite passed all 14 tests. [Implementation approval][pr4review] · [Final tests][split-tests] · [Rerun evidence](assets/split-verification.txt) |
-| Profile-sync testing with Codex, covering claim validation, writes, and asynchronous failures. | Seven unit cases and two API integration cases. Mocked futures exercised timeout and interruption promptly. | Yitian reviewed the new cases alongside hand-written household name boundary tests. The focused profile branch count increased from 7/10 to 10/10. Robert added exact-expiry and membership-identity checks by hand and changed CI to execute emulator-dependent tests. [Profile PR][pr59] · [Manual white-box PR][pr61] |
+- **Prompt summary.** Implement equal and custom splits in Java behind a common interface. Preserve the total in cents, assign leftover cents in participant order, reject invalid inputs, and write and run JUnit tests. [Task brief][issue3] · [Agentic AI Workflow Report](assets/agentic-workflow-report.pdf)
+- **AI output.** The agent wrote the interface, two strategies, and 13 JUnit tests. One test split 10¢ among three people and checked for 4¢, 3¢, and 3¢. The production classes compiled, but Maven dependency downloads blocked the initial test run.
+- **Human review and changes.** Review flagged unchecked addition in the test helper and asked for multiple remainder cents and custom-result immutability to be tested. The tagged suite uses `Math.addExact`, checks the 3¢, 3¢, 3¢, and 2¢ split of 11¢ among four people, and verifies that both returned maps reject mutation. Joseph Huang approved the PR. All 14 tests passed when rerun from the tag. [Implementation approval][pr4review] · [Final tests][split-tests] · [Rerun output](assets/split-verification.txt)
 
-We reviewed the assertions and followed up on the Maven wrapper and dependency downloads. The issue-triggered automation for implementation, testing, and review remained open. We did not measure implementation time saved or count prompt iterations. [Agent automation issue][issue39]
+### Profile-sync and household tests
+
+- **Prompt summary.** Have Codex trace the profile-sync branches and add tests using the existing JUnit, Mockito, and emulator setup. [Profile PR][pr59]
+- **AI output.** Codex generated seven unit cases and two API integration cases. Mocked futures let the tests exercise write timeouts and interruptions immediately.
+- **Human review and changes.** Yitian wrote the 80- and 81-character household name boundary tests by hand. Robert added invitation expiry and membership identity checks and updated CI to start the Firestore emulator so Maven would run the emulator-dependent tests. The profile-sync PR reported 61 passing backend tests and an increase from 7/10 to 10/10 branches for `UserProfileStore`. [Profile PR][pr59] · [Manual white-box PR][pr61]
+
+The issue-triggered automation for implementation, testing, and review remained open. We did not measure implementation time saved or count prompt iterations. [Agent automation issue][issue39]
 
 ## 7. Testing strategy, execution and AI tool analysis
 
