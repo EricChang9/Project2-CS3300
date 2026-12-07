@@ -5,7 +5,7 @@ Fair Share is a web app for roommates who share expenses. Housemates create a ho
 ## Project links
 
 - **Live application (GCP):** https://roommate-expenses-844512724242.us-east1.run.app/
-- **Project 2 Report (GitHub Pages):** http://ericchang9.github.io/
+- **Project 2 Report (GitHub Pages):** https://ericchang9.github.io/Project2-CS3300/
 - **[Release Notes](#release-notes)**
 - **[Install Guide](#install-guide)**
 
