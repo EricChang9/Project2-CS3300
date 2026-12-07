@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="615" viewBox="0 0 1040 615" role="img" aria-labelledby="title">
+<title id="title">Create expense sequence</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#426379"/></marker></defs>
+<rect width="1040" height="615" fill="white"/>
+<g font-family="DejaVu Sans,system-ui,sans-serif" fill="#173345">
+<rect x="11" y="26" width="188" height="43" rx="7" fill="#eaf6f8" stroke="#4d8292"/>
+<text x="105" y="52" text-anchor="middle" font-size="15" font-weight="bold">ExpenseEntryForm</text>
+<path d="M105 69V592" stroke="#a7bec9" stroke-dasharray="6 5"/>
+<rect x="212" y="26" width="188" height="43" rx="7" fill="#eaf6f8" stroke="#4d8292"/>
+<text x="306" y="52" text-anchor="middle" font-size="15" font-weight="bold">ExpenseController</text>
+<path d="M306 69V592" stroke="#a7bec9" stroke-dasharray="6 5"/>
+<rect x="413" y="26" width="188" height="43" rx="7" fill="#eaf6f8" stroke="#4d8292"/>
+<text x="507" y="52" text-anchor="middle" font-size="15" font-weight="bold">ExpenseService</text>
+<path d="M507 69V592" stroke="#a7bec9" stroke-dasharray="6 5"/>
+<rect x="614" y="26" width="188" height="43" rx="7" fill="#eaf6f8" stroke="#4d8292"/>
+<text x="708" y="52" text-anchor="middle" font-size="15" font-weight="bold">FirestoreExpenseStore</text>
+<path d="M708 69V592" stroke="#a7bec9" stroke-dasharray="6 5"/>
+<rect x="825" y="26" width="188" height="43" rx="7" fill="#eaf6f8" stroke="#4d8292"/>
+<text x="919" y="52" text-anchor="middle" font-size="15" font-weight="bold">Cloud Firestore</text>
+<path d="M919 69V592" stroke="#a7bec9" stroke-dasharray="6 5"/>
+<path d="M105 118H306" stroke="#426379" marker-end="url(#arrow)"/>
+<text x="205.5" y="110" text-anchor="middle" font-size="14">POST expense + ID token</text>
+<path d="M306 163H507" stroke="#426379" marker-end="url(#arrow)"/>
+<text x="406.5" y="155" text-anchor="middle" font-size="14">create(household, caller, data)</text>
+<path d="M507 211h132v31H509" fill="none" stroke="#426379" marker-end="url(#arrow)"/>
+<text x="520" y="199" font-size="14">Validate and select split strategy</text>
+<text x="520" y="228" font-size="12.5">Compute integer shares</text>
+<path d="M507 291H708" stroke="#426379" marker-end="url(#arrow)"/>
+<text x="607.5" y="283" text-anchor="middle" font-size="14">create(expense with shares)</text>
+<rect x="681" y="317" width="342" height="148" fill="#f7fafb" fill-opacity=".8" stroke="#a7bec9"/>
+<rect x="681" y="317" width="90" height="23" fill="#eaf6f8" stroke="#a7bec9"/>
+<text x="690" y="332" font-size="12.5" font-weight="bold">transaction</text>
+<path d="M708 363H919" stroke="#426379" marker-end="url(#arrow)"/>
+<text x="813.5" y="355" text-anchor="middle" font-size="14">Check household memberships</text>
+<path d="M708 410H919" stroke="#426379" marker-end="url(#arrow)"/>
+<text x="813.5" y="402" text-anchor="middle" font-size="14">Create expense and share documents</text>
+<path d="M919 449H708" stroke="#426379" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="813.5" y="441" text-anchor="middle" font-size="14">Commit or reject</text>
+<path d="M708 489H507" stroke="#426379" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="607.5" y="481" text-anchor="middle" font-size="14">Saved expense or error</text>
+<path d="M507 528H306" stroke="#426379" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="406.5" y="520" text-anchor="middle" font-size="14">Result</text>
+<path d="M306 567H105" stroke="#426379" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="205.5" y="559" text-anchor="middle" font-size="14">HTTP 201 or error</text>
+</g></svg>

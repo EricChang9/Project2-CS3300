@@ -1,0 +1,18 @@
+Fair Share v2.0 - frontend verification
+Commit: 0b7f9fde9e2bb41bdb499cf94d2a15bd3358ef55
+Node 22.22.2, Vitest 5.0.3, and @vitest/coverage-v8 5.0.3.
+Coverage scope: src/**/*.{js,jsx}, excluding tests and src/test helpers.
+
+ Test Files  15 passed (15)
+      Tests  132 passed (132)
+   Duration  14.43s (tests 63%, environment 25%, setup 5%, transform 4%, import 2%, worker 1%)
+
+=============================== Coverage summary ===============================
+Statements   : 87.88% ( 1248/1420 )
+Branches     : 77.19% ( 904/1171 )
+Functions    : 92.03% ( 289/314 )
+Lines        : 93.97% ( 1060/1128 )
+================================================================================
+
+npm run build
+Vite 8.3.8: 57 modules transformed. Build succeeded.

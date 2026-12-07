@@ -1,0 +1,49 @@
+Fair Share v2.0 - focused Java 21 / JUnit / JaCoCo verification
+Commit: 0b7f9fde9e2bb41bdb499cf94d2a15bd3358ef55
+
+Compiled the tagged split implementation and JUnit test class with Eclipse
+Compiler for Java 3.42.0 (-21 -proc:none), then ran the unchanged test class
+with JUnit Platform Console 1.13.4 and JaCoCo 0.8.14 on Java 21. The coverage
+report includes only the two concrete strategy classes.
+
+
+Thanks for using JUnit! Support its development at https://junit.org/sponsoring
+
+╷
+├─ JUnit Platform Suite ✔
+├─ JUnit Jupiter ✔
+│  └─ ExpenseSplitStrategyTest ✔
+│     ├─ supportsSingleParticipantAndZeroExpense() ✔
+│     ├─ assignsRemainderCentsInParticipantOrder() ✔
+│     ├─ rejectsDuplicateBlankAndNullEqualParticipants() ✔
+│     ├─ acceptsZeroCustomSharesWhenTotalIsZero() ✔
+│     ├─ acceptsCustomSharesThatMatchExpense() ✔
+│     ├─ distributesMultipleRemainderCentsToEarliestParticipants() ✔
+│     ├─ handlesMaximumLongExpenseWithoutOverflow() ✔
+│     ├─ returnedSharesCannotBeMutated() ✔
+│     ├─ rejectsCustomAllocationsThatDoNotMatchExpense() ✔
+│     ├─ rejectsNegativeOrNullCustomAmountsAndInvalidParticipantIds() ✔
+│     ├─ rejectsNegativeExpenseForBothStrategies() ✔
+│     ├─ rejectsNullOrEmptyParticipantCollections() ✔
+│     ├─ rejectsCustomAllocationSumOverflow() ✔
+│     └─ splitsEqualAmountsExactly() ✔
+└─ JUnit Vintage ✔
+
+Test run finished after 113 ms
+[         4 containers found      ]
+[         0 containers skipped    ]
+[         4 containers started    ]
+[         0 containers aborted    ]
+[         4 containers successful ]
+[         0 containers failed     ]
+[        14 tests found           ]
+[         0 tests skipped         ]
+[        14 tests started         ]
+[         0 tests aborted         ]
+[        14 tests successful      ]
+[         0 tests failed          ]
+
+
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+JaCoCo Coverage Report,edu.group17.roommates.expense.split,CustomSplitStrategy,0,100,0,18,0,21,0,11,0,2
+JaCoCo Coverage Report,edu.group17.roommates.expense.split,EqualSplitStrategy,0,102,0,18,0,17,0,11,0,2
