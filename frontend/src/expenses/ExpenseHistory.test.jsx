@@ -46,6 +46,23 @@ describe('expense history and details', () => {
     expect(screen.getByRole('button', { name: '← Back to expenses' })).toBeInTheDocument();
   });
 
+  it('displays the expense currency in history and participant shares', async () => {
+    const euroExpense = { ...dinner, currency: 'EUR' };
+    mockApi(path => {
+      if (path === '/api/households') return response([maple]);
+      if (path === '/api/households/maple/expenses?limit=20') return page([euroExpense]);
+      if (path === '/api/households/maple/expenses/dinner-1') return response(euroExpense);
+    });
+    render(<App authClient={fakeAuth(sdkUser())} />);
+
+    const row = await screen.findByRole('button', { name: 'View Shared dinner' });
+    expect(within(row).getAllByText('10.01 EUR')).toHaveLength(2);
+    fireEvent.click(row);
+    const allocations = await screen.findByRole('region', { name: 'Participant shares' });
+    expect(within(allocations).getByText('5.01 EUR')).toBeInTheDocument();
+    expect(within(allocations).getByText('5.00 EUR')).toBeInTheDocument();
+  });
+
   it('shows an empty state and loads the next page with the cursor', async () => {
     const fetchMock = mockApi(path => {
       if (path === '/api/households') return response([maple]);
