@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
-import { formatCents } from './money.js';
+import { formatBalanceCents } from './money.js';
 import RequestShare from '../paymentRequests/RequestShare.jsx';
 import DiscussionThread from '../discussions/DiscussionThread.jsx';
 
@@ -43,7 +43,7 @@ function ExpenseFields({ expense, household, user, detail = false }) {
       <div><dt>Date</dt><dd>{formatDate(expense.expenseDate)}</dd></div>
       <div><dt>Category</dt><dd>{CATEGORY_LABELS[expense.category] || expense.category || 'Other'}</dd></div>
       <div><dt>Paid by</dt><dd>{memberName(payer, user)}</dd></div>
-      <div><dt>Amount</dt><dd>{formatCents(expense.amountCents)}</dd></div>
+      <div><dt>Amount</dt><dd>{formatBalanceCents(expense.amountCents, expense.currency)}</dd></div>
       <div><dt>Split</dt><dd>{expense.splitType === 'CUSTOM' ? 'Custom shares' : 'Equal shares'}</dd></div>
     </dl>
     {detail && <section className="expense-allocations" aria-labelledby="expense-allocations-title">
@@ -52,7 +52,7 @@ function ExpenseFields({ expense, household, user, detail = false }) {
         const member = members.find(item => item.uid === uid);
         const share = shares[uid];
         return <li key={uid}><span>{memberName(member, user)}</span>
-          <strong>{Number.isSafeInteger(share) ? formatCents(share) : 'Share unavailable'}</strong></li>;
+          <strong>{Number.isSafeInteger(share) ? formatBalanceCents(share, expense.currency) : 'Share unavailable'}</strong></li>;
       })}</ul> : <p className="muted">No participant shares were recorded.</p>}
     </section>}
   </>;
@@ -166,7 +166,7 @@ export default function ExpenseHistory({ household, refreshToken = 0, paymentReq
           : <p className="muted">No expenses have been recorded for this household yet.</p>
           : <ul className="expense-list">{items.map(expense => <li key={expense.id}>
               <button type="button" className="expense-list-item" onClick={() => setDetailId(expense.id)} aria-label={`View ${expense.description}`}>
-                <span className="expense-list-title"><strong>{expense.description}</strong><span>{formatCents(expense.amountCents)}</span></span>
+                <span className="expense-list-title"><strong>{expense.description}</strong><span>{formatBalanceCents(expense.amountCents, expense.currency)}</span></span>
                 <ExpenseFields expense={expense} household={household} user={user} />
                 <span className="expense-list-open">View details →</span>
               </button>
